@@ -1128,7 +1128,11 @@ func (sh *searchHost) appendHostTopoConds() errors.CCError {
 		len(sh.conds.hostCond.Condition) > 0 || sh.conds.hostCond.TimeCondition != nil {
 		hasHostCond = true
 	}
-	if !hasHostCond && sh.hostSearchParam.Page.Limit > 0 {
+	// 预分页固定按 bk_host_id 排序后切片，只有请求的排序与之一致时才能先分页，否则排序只会作用于当前页
+	sortField := sh.hostSearchParam.Page.Sort
+	isAscByHostID := sortField == "" || sortField == common.BKHostIDField
+	isDescByHostID := sortField == "-"+common.BKHostIDField
+	if !hasHostCond && sh.hostSearchParam.Page.Limit > 0 && (isAscByHostID || isDescByHostID) {
 		start := sh.hostSearchParam.Page.Start
 		limit := start + sh.hostSearchParam.Page.Limit
 
@@ -1142,7 +1146,12 @@ func (sh *searchHost) appendHostTopoConds() errors.CCError {
 			return nil
 		}
 		allHostIDsArr := respHostIDs
-		sort.Slice(allHostIDsArr, func(i, j int) bool { return allHostIDsArr[i] < allHostIDsArr[j] })
+		sort.Slice(allHostIDsArr, func(i, j int) bool {
+			if isDescByHostID {
+				return allHostIDsArr[i] > allHostIDsArr[j]
+			}
+			return allHostIDsArr[i] < allHostIDsArr[j]
+		})
 		if uniqHostIDCnt <= limit {
 			hostIDArr = allHostIDsArr[start:]
 		} else {
