@@ -23,3 +23,6 @@ pre-*-bkcodeai
 
 src/ui/.ai
 docs/reqs
+
+# cert
+*.pem
