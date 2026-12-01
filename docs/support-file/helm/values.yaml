@@ -1664,6 +1664,10 @@ mongodb:
     ## mongo的socket连接的超时时间，以秒为单位，默认10s，最小5s，最大30s。
     ##
     socketTimeoutSeconds: 10
+    ## @param mongodb.externalMongodb.serverSelectionTimeoutSeconds mongodb server selection timeout
+    ## mongo的选服务器超时时间，以秒为单位，默认5s，最小3s，最大15s。
+    ##
+    serverSelectionTimeoutSeconds: 5
   ## external mongodb for event watch parameters
   ##
   watch:
@@ -1695,6 +1699,10 @@ mongodb:
     ## mongo的socket连接的超时时间，以秒为单位，默认10s，最小5s，最大30s。
     ##
     socketTimeoutSeconds: 10
+    ## @param mongodb.watch.serverSelectionTimeoutSeconds mongodb server selection timeout
+    ## mongo的选服务器超时时间，以秒为单位，默认5s，最小3s，最大15s。
+    ##
+    serverSelectionTimeoutSeconds: 5
 
 ## @section redis parameters
 ##
