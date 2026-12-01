@@ -804,18 +804,12 @@ func (ps *parseStream) objectInstanceAssociationLatest() *parseStream {
 
 	// delete object instance's association batch operation.
 	if ps.hitRegexp(deleteObjectInstanceAssociationBatchLatestRegexp, http.MethodDelete) {
-		bizID, err := ps.RequestCtx.getBizIDFromBody()
-		if err != nil {
-			ps.err = err
-			return ps
-		}
-
 		val, err := ps.RequestCtx.getValueFromBody(common.BKObjIDField)
 		if err != nil {
 			ps.err = err
 			return ps
 		}
-		objID := val.Value()
+		objID := val.String()
 		model, err := ps.getOneModel(mapstr.MapStr{common.BKObjIDField: objID})
 		if err != nil {
 			ps.err = err
@@ -827,9 +821,59 @@ func (ps *parseStream) objectInstanceAssociationLatest() *parseStream {
 			return ps
 		}
 
+		if instanceType == meta.MainlineInstance {
+			idVal, err := ps.RequestCtx.getValueFromBody(common.BKFieldID)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
+			asstIDs := make([]int64, 0)
+			idVal.ForEach(func(key, value gjson.Result) bool {
+				asstIDs = append(asstIDs, value.Int())
+				return true
+			})
+			asstList, err := ps.listInstAssociations(objID, asstIDs)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
+
+			instIDs := make([]int64, 0, len(asstList))
+			for _, asst := range asstList {
+				matched := false
+				if asst.ObjectID == objID {
+					instIDs = append(instIDs, asst.InstID)
+					matched = true
+				}
+				if asst.AsstObjectID == objID {
+					instIDs = append(instIDs, asst.AsstInstID)
+					matched = true
+				}
+				if !matched {
+					ps.err = fmt.Errorf("instance association %d does not belong to object %s", asst.ID, objID)
+					return ps
+				}
+			}
+			bizIDMap, err := ps.getMainlineInstBizIDs(objID, instIDs)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
+			for instID, bizID := range bizIDMap {
+				ps.Attribute.Resources = append(ps.Attribute.Resources, meta.ResourceAttribute{
+					BusinessID: bizID,
+					Basic: meta.Basic{
+						Type:       instanceType,
+						Action:     meta.DeleteMany,
+						InstanceID: instID,
+					},
+				})
+			}
+			return ps
+		}
+
 		ps.Attribute.Resources = []meta.ResourceAttribute{
 			{
-				BusinessID: bizID,
 				Basic: meta.Basic{
 					Type:   instanceType,
 					Action: meta.DeleteMany,
@@ -1065,10 +1109,13 @@ func (ps *parseStream) objectInstanceLatest() *parseStream {
 			return ps
 		}
 
-		bizID, err := ps.RequestCtx.getBizIDFromBody()
-		if err != nil {
-			ps.err = err
-			return ps
+		var bizID int64
+		if instanceType == meta.MainlineInstance {
+			bizID, err = ps.checkMainlineInstBizID(objectID, instID)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
 		}
 
 		ps.Attribute.Resources = []meta.ResourceAttribute{
@@ -1115,15 +1162,18 @@ func (ps *parseStream) objectInstanceLatest() *parseStream {
 				return true
 			})
 
-		bizID, err := ps.RequestCtx.getBizIDFromBody()
-		if err != nil {
-			ps.err = err
-			return ps
+		bizIDMap := make(map[int64]int64)
+		if instanceType == meta.MainlineInstance {
+			bizIDMap, err = ps.getMainlineInstBizIDs(objectID, ids)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
 		}
 
 		for _, id := range ids {
 			ps.Attribute.Resources = append(ps.Attribute.Resources, meta.ResourceAttribute{
-				BusinessID: bizID,
+				BusinessID: bizIDMap[id],
 				Basic: meta.Basic{
 					Type:       instanceType,
 					Action:     meta.UpdateMany,
@@ -1154,23 +1204,6 @@ func (ps *parseStream) objectInstanceLatest() *parseStream {
 			return ps
 		}
 
-		isMainline, err := ps.isMainlineModel(objID)
-		if err != nil {
-			ps.err = err
-			return ps
-		}
-
-		bizID, err := ps.RequestCtx.getBizIDFromBody()
-		if err != nil {
-			ps.err = err
-			return ps
-		}
-
-		if isMainline {
-			// special logic for mainline object's instance authorization.
-			instanceType = meta.MainlineInstance
-		}
-
 		instIDs := make([]int64, 0)
 		val, err := ps.RequestCtx.getValueFromBody("delete.inst_ids")
 		if err != nil {
@@ -1183,9 +1216,18 @@ func (ps *parseStream) objectInstanceLatest() *parseStream {
 				return true
 			})
 
+		bizIDMap := make(map[int64]int64)
+		if instanceType == meta.MainlineInstance {
+			bizIDMap, err = ps.getMainlineInstBizIDs(objID, instIDs)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
+		}
+
 		for _, instID := range instIDs {
 			ps.Attribute.Resources = append(ps.Attribute.Resources, meta.ResourceAttribute{
-				BusinessID: bizID,
+				BusinessID: bizIDMap[instID],
 				Basic: meta.Basic{
 					Type:       instanceType,
 					Action:     meta.Delete,
@@ -1222,10 +1264,13 @@ func (ps *parseStream) objectInstanceLatest() *parseStream {
 			return ps
 		}
 
-		bizID, err := ps.RequestCtx.getBizIDFromBody()
-		if err != nil {
-			ps.err = err
-			return ps
+		var bizID int64
+		if instanceType == meta.MainlineInstance {
+			bizID, err = ps.checkMainlineInstBizID(objID, instID)
+			if err != nil {
+				ps.err = err
+				return ps
+			}
 		}
 
 		ps.Attribute.Resources = []meta.ResourceAttribute{
