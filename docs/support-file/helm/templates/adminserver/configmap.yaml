@@ -401,6 +401,8 @@ data:
       rsName: {{ .Values.mongodb.externalMongodb.rsName }}
       #mongo的socket连接的超时时间，以秒为单位，默认10s，最小5s，最大30s。
       socketTimeoutSeconds: {{ .Values.mongodb.externalMongodb.socketTimeoutSeconds }}
+      #mongo的选服务器超时时间，以秒为单位，默认5s，最小3s，最大15s。
+      serverSelectionTimeoutSeconds: {{ .Values.mongodb.externalMongodb.serverSelectionTimeoutSeconds }}
       enable: {{ .Values.mongodb.externalMongodb.enabled }}
 
     watch:
@@ -413,6 +415,7 @@ data:
       mechanism: {{ .Values.mongodb.watch.mechanism }}
       rsName: {{ .Values.mongodb.watch.rsName }}
       socketTimeoutSeconds: {{ .Values.mongodb.watch.socketTimeoutSeconds }}
+      serverSelectionTimeoutSeconds: {{ .Values.mongodb.watch.serverSelectionTimeoutSeconds }}
 
   redis.yaml: |-
     redis:
