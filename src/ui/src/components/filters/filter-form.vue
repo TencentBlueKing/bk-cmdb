@@ -114,6 +114,9 @@
               :ref="`component-${property.id}`"
               v-bind="getBindProps(property)"
               v-model.trim="condition[property.id].value"
+              v-validate="getSearchPropertyValueValidateRules(property)"
+              :data-vv-name="getSearchPropertyValueFieldName(property)"
+              data-vv-validate-on="input"
               v-bk-tooltips.top="{
                 allowHTML: false,
                 disabled: !property.placeholder,
@@ -132,6 +135,9 @@
               }">
             </component>
           </div>
+          <p class="filter-value-error" v-if="errors.has(getSearchPropertyValueFieldName(property))">
+            {{errors.first(getSearchPropertyValueFieldName(property))}}
+          </p>
           <i class="item-remove bk-icon icon-close" @click="handleRemove(property)"></i>
         </bk-form-item>
       </bk-form>
@@ -158,7 +164,7 @@
               content: $t('请先填写筛选条件')
             }">
             <bk-button class="option-collect" theme="default"
-              :disabled="!allowCollect"
+              :disabled="!allowCollect || hasSearchPropertyValueError"
               @click="handleUpdateCollection">
               {{$t('更新条件')}}
             </bk-button>
@@ -181,7 +187,9 @@
               disabled: allowCollect,
               content: $t('请先填写筛选条件')
             }">
-            <bk-button theme="default" :disabled="!allowCollect || isMixCondition" @click="handleCreateCollection">
+            <bk-button theme="default"
+              :disabled="!allowCollect || isMixCondition || hasSearchPropertyValueError"
+              @click="handleCreateCollection">
               {{$t('收藏此条件')}}
             </bk-button>
             <section class="collection-form" slot="content">
@@ -203,7 +211,7 @@
                 <bk-button class="mr10"
                   theme="primary"
                   size="small"
-                  :disabled="!collectionForm.name.length"
+                  :disabled="!collectionForm.name.length || hasSearchPropertyValueError"
                   :loading="$loading('createCollection')"
                   @click="handleSaveCollection">
                   {{$t('确定')}}
@@ -370,6 +378,9 @@
       },
       searchDisabled() {
         return this.isMixCondition
+      },
+      hasSearchPropertyValueError() {
+        return this.selected.some(property => this.errors.has(this.getSearchPropertyValueFieldName(property)))
       }
     },
     watch: {
@@ -555,6 +566,11 @@
         const { value } = this.condition[property.id]
         const effectValue = Utils.getOperatorSideEffect(property, operator, value)
         this.condition[property.id].value = effectValue
+        this.$nextTick(() => {
+          if (!this.getSearchPropertyValueValidateRules(property)) {
+            this.errors.remove(this.getSearchPropertyValueFieldName(property))
+          }
+        })
       },
       // 人员选择器参考定位空间不足，备选面板左移了，此处将其通过offset配置移到最右边
       handleComponentActiveChange(property, active) {
@@ -585,6 +601,13 @@
         await this.$nextTick()
         FilterStore.updateSelected([...this.selected])
         FilterStore.updateUserBehavior(this.selected)
+      },
+      getSearchPropertyValueFieldName(property) {
+        return Utils.getSearchPropertyValueFieldName(property)
+      },
+      getSearchPropertyValueValidateRules(property) {
+        const operator = this.condition[property.id]?.operator
+        return Utils.getSearchPropertyValueValidateRules(property, operator)
       },
       handleSearch() {
         // tag-input组件在blur时写入数据有200ms的延迟，此处等待更长时间，避免无法写入
@@ -758,18 +781,18 @@
         top: 0;
         z-index: 9999;
         background: white;
-
-        .filter-ip-error {
-            line-height: initial;
-            font-size: 12px;
-            color: $dangerColor;
-        }
         :deep(.bk-form-textarea) {
           resize: vertical;
         }
         .filter-operate {
           @include space-between;
         }
+    }
+    .filter-ip-error,
+    .filter-value-error {
+        line-height: initial;
+        font-size: 12px;
+        color: $dangerColor;
     }
     .filter-item {
         padding: 2px 10px 10px;
