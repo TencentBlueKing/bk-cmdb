@@ -160,6 +160,77 @@ func (ps *parseStream) isMainlineModel(modelID string) (bool, error) {
 	return false, nil
 }
 
+// checkMainlineInstBizID check if input biz id matches the mainline instance's biz id.
+func (ps *parseStream) checkMainlineInstBizID(objID string, instID int64) (int64, error) {
+	bizIDs, err := ps.getMainlineInstBizIDs(objID, []int64{instID})
+	if err != nil {
+		return 0, err
+	}
+	bizID := bizIDs[instID]
+
+	val, err := ps.RequestCtx.getValueFromBody(common.BKAppIDField)
+	if err != nil {
+		return 0, err
+	}
+	bodyBizID := val.Int()
+	if bodyBizID != bizID {
+		return 0, errors.New(common.CCErrCommParamsInvalid, fmt.Sprintf("%s %d does not match instance biz id %d",
+			common.BKAppIDField, bodyBizID, bizID))
+	}
+	return bizID, nil
+}
+
+// getMainlineInstBizIDs returns the business id stored on each mainline instance.
+func (ps *parseStream) getMainlineInstBizIDs(objID string, instIDs []int64) (map[int64]int64, error) {
+	uniqueIDs := make([]int64, 0, len(instIDs))
+	seen := make(map[int64]struct{}, len(instIDs))
+	for _, instID := range instIDs {
+		if instID <= 0 {
+			return nil, errors.New(common.CCErrCommParamsInvalid, "mainline instance id is invalid")
+		}
+		if _, ok := seen[instID]; ok {
+			continue
+		}
+		seen[instID] = struct{}{}
+		uniqueIDs = append(uniqueIDs, instID)
+	}
+	if len(uniqueIDs) == 0 {
+		return nil, errors.New(common.CCErrCommParamsInvalid, "mainline instance id is empty")
+	}
+
+	instIDField := metadata.GetInstIDFieldByObjID(objID)
+	bizIDResult, err := ps.engine.CoreAPI.CoreService().Instance().ReadInstance(context.Background(),
+		ps.RequestCtx.Header, objID, &metadata.QueryCondition{
+			Fields: []string{common.BKAppIDField, instIDField},
+			Page:   metadata.BasePage{Limit: len(uniqueIDs)},
+			Condition: mapstr.MapStr{
+				instIDField: mapstr.MapStr{common.BKDBIN: uniqueIDs},
+			},
+		})
+	if err != nil {
+		return nil, err
+	}
+
+	bizIDMap := make(map[int64]int64, len(bizIDResult.Info))
+	for _, inst := range bizIDResult.Info {
+		instID, err := util.GetInt64ByInterface(inst[instIDField])
+		if err != nil {
+			return nil, errors.New(common.CCErrCommParamsInvalid, "mainline instance id is invalid")
+		}
+		bizID, err := util.GetInt64ByInterface(inst[common.BKAppIDField])
+		if err != nil || bizID <= 0 {
+			return nil, errors.New(common.CCErrCommParamsInvalid,
+				fmt.Sprintf("mainline instance %d has invalid biz id", instID))
+		}
+		bizIDMap[instID] = bizID
+	}
+	if len(bizIDMap) != len(uniqueIDs) {
+		return nil, errors.New(common.CCErrCommParamsIsInvalid,
+			fmt.Sprintf("mainline instance of object %s not found", objID))
+	}
+	return bizIDMap, nil
+}
+
 func (ps *parseStream) getModelAssociation(cond mapstr.MapStr) ([]metadata.Association, error) {
 
 	asst, err := ps.engine.CoreAPI.CoreService().Association().ReadModelAssociation(context.Background(),
@@ -172,6 +243,41 @@ func (ps *parseStream) getModelAssociation(cond mapstr.MapStr) ([]metadata.Assoc
 		return nil, fmt.Errorf("model association [%+v] not found", cond)
 	}
 
+	return asst.Info, nil
+}
+
+func (ps *parseStream) listInstAssociations(objID string, ids []int64) ([]metadata.InstAsst, error) {
+	uniqueIDs := make([]int64, 0, len(ids))
+	seen := make(map[int64]struct{}, len(ids))
+	for _, id := range ids {
+		if id <= 0 {
+			return nil, errors.New(common.CCErrCommParamsInvalid, "instance association id is invalid")
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	if len(uniqueIDs) == 0 {
+		return nil, errors.New(common.CCErrCommParamsInvalid, "instance association id is empty")
+	}
+
+	asst, err := ps.engine.CoreAPI.CoreService().Association().ReadInstAssociation(context.Background(),
+		ps.RequestCtx.Header, &metadata.InstAsstQueryCondition{
+			ObjID: objID,
+			Cond: metadata.QueryCondition{
+				Condition: mapstr.MapStr{common.BKFieldID: mapstr.MapStr{common.BKDBIN: uniqueIDs}},
+				Page:      metadata.BasePage{Limit: len(uniqueIDs)},
+			},
+		})
+	if err != nil {
+		return nil, err
+	}
+	if len(asst.Info) != len(uniqueIDs) {
+		return nil, errors.New(common.CCErrCommParamsIsInvalid,
+			fmt.Sprintf("instance association %v not found", uniqueIDs))
+	}
 	return asst.Info, nil
 }
 
