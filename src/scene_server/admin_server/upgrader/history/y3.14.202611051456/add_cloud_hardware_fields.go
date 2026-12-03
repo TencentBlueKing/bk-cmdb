@@ -22,11 +22,11 @@ import (
 
 	"configcenter/src/common"
 	"configcenter/src/common/blog"
-	"configcenter/src/scene_server/admin_server/upgrader"
+	"configcenter/src/scene_server/admin_server/upgrader/history"
 	"configcenter/src/storage/dal"
 )
 
-func addHostCloudHardwareFields(ctx context.Context, db dal.RDB, conf *upgrader.Config) error {
+func addHostCloudHardwareFields(ctx context.Context, db dal.RDB, conf *history.Config) error {
 	attrs := []attribute{
 		{PropertyID: common.BKCloudHardwareProductNameField, PropertyName: "云硬件产品名称"},
 		{PropertyID: common.BKCloudHardwareProductSerialField, PropertyName: "云硬件产品序列号"},
@@ -59,13 +59,13 @@ func addHostCloudHardwareFields(ctx context.Context, db dal.RDB, conf *upgrader.
 		attrs[i].PropertyType = common.FieldTypeSingleChar
 		attrs[i].Option = ""
 		attrs[i].Creator = common.CCSystemOperatorUserName
-		attrs[i].OwnerID = conf.OwnerID
+		attrs[i].OwnerID = conf.TenantID
 		attrs[i].Placeholder = "可人工设置。若需自动发现，请在主机上安装GseAgent和采集器。"
 		attrs[i].PropertyIndex = index
 		attrs[i].CreateTime = nowTime
 		attrs[i].LastTime = nowTime
 
-		_, _, err := upgrader.Upsert(ctx, db, common.BKTableNameObjAttDes, &attrs[i], "id", uniqueFields, []string{})
+		_, _, err := history.Upsert(ctx, db, common.BKTableNameObjAttDes, &attrs[i], "id", uniqueFields, []string{})
 		if err != nil {
 			blog.Errorf("add host field %s failed, err: %v", attrs[i].PropertyID, err)
 			return err
