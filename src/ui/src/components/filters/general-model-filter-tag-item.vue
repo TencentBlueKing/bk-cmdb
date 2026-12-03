@@ -53,6 +53,7 @@
                   condition: self.dynamicCondition,
                   timezone: self.timezone,
                   timezoneCondition: self.dynamicTimezoneCondition,
+                  searchPropertyValueValidationEnabled: true
                 },
                 on: {
                   confirm: self.handleHideTagForm,

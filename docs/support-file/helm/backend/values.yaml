@@ -1361,11 +1361,13 @@ common:
     appSecret:
     endpoint:
     token:
-
   # http client config
   httpClient:
     ## @param httpClient.idleConnTimeoutSeconds http client idle connection timeout seconds
     idleConnTimeoutSeconds: 0
+
+# 多租户下查询虚拟用户使用的管理员用户名
+bkAdminUsername: bk_admin
 
 ## @section zookeeper parameters
 ##
@@ -1756,6 +1758,8 @@ apigatewaySync:
   faraAppCode: "bk_fara"
   ## 此变量在运维维护的变量中，没有对应的变量
   bkchatAppCode: "bkchat"
+  ## 此变量在运维维护的变量中，没有对应的变量
+  msAppCode: "bk_ms"
 
 ## @param serviceDiscoveryEnv is the environment for service discovery
 serviceDiscoveryEnv:

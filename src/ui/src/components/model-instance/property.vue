@@ -103,14 +103,10 @@
                       @blur="handleBlur"
                       @close="() => handleClose(property)"
                       @confirm="(val) => handleConfirm(val, property)"
-                      v-bk-tooltips.top="{
+                      v-bk-tooltips="$tools.getPlaceholderTooltipConfig(property, {
                         allowHTML: false,
-                        disabled: !property.placeholder || $tools.isIconTipProperty(property.bk_property_type),
-                        theme: 'light',
-                        showOnInit: true,
-                        trigger: 'click',
                         content: htmlEncode(property.placeholder)
-                      }"
+                      })"
                       :ref="`component-${property.bk_property_id}`">
                     </component>
                   </div>
