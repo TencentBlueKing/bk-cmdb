@@ -35,6 +35,9 @@
             :is-paste-split="getPasteSplit(property.bk_property_id)"
             v-bind="getBindProps()"
             v-model.trim="value"
+            v-validate="searchPropertyValueValidateRules"
+            :data-vv-name="searchPropertyValueFieldName"
+            data-vv-validate-on="input"
             :timezone="tz || timezone || $Site.timezone"
             @change-timezone="(timezone) => handleTimezoneChange(timezone, property.id)"
             @change="handleSureVal"
@@ -43,8 +46,16 @@
           </component>
         </div>
       </div>
+      <p class="filter-value-error" v-if="errors.has(searchPropertyValueFieldName)">
+        {{errors.first(searchPropertyValueFieldName)}}
+      </p>
       <div class="form-options">
-        <bk-button class="mr10" text @click="handleConfirm">{{$t('确定')}}</bk-button>
+        <bk-button class="mr10"
+          text
+          :disabled="errors.has(searchPropertyValueFieldName)"
+          @click="handleConfirm">
+          {{$t('确定')}}
+        </bk-button>
         <bk-button class="mr10" text @click="handleCancel">{{$t('取消')}}</bk-button>
       </div>
     </bk-form-item>
@@ -70,7 +81,11 @@
         type: Object,
         required: true
       },
-      timezone: String  // 快速搜索的时区
+      timezone: String,  // 快速搜索的时区
+      searchPropertyValueValidationEnabled: {
+        type: Boolean,
+        default: false
+      }
     },
     data() {
       const { IN, NIN, LIKE, CONTAINS, EQ, NE, GTE, LTE, RANGE } = QUERY_OPERATOR
@@ -127,6 +142,15 @@
         set(value) {
           this.localTimezone = value
         }
+      },
+      searchPropertyValueFieldName() {
+        return Utils.getSearchPropertyValueFieldName(this.property)
+      },
+      searchPropertyValueValidateRules() {
+        if (!this.searchPropertyValueValidationEnabled) {
+          return ''
+        }
+        return Utils.getSearchPropertyValueValidateRules(this.property, this.operator)
       }
     },
     methods: {
@@ -209,9 +233,15 @@
         this.operator = null
         this.value = null
         this.tz = null
+        this.errors.remove(this.searchPropertyValueFieldName)
       },
       handleOperatorChange(operator) {
         this.value = Utils.getOperatorSideEffect(this.property, operator, this.value)
+        this.$nextTick(() => {
+          if (!this.searchPropertyValueValidateRules) {
+            this.errors.remove(this.searchPropertyValueFieldName)
+          }
+        })
       },
       // 当失去焦点时，激活状态的改变做一个延时，避免点击表单外部时直接隐藏了表单对应的tooltips
       handleActiveChange(active) {
@@ -264,6 +294,11 @@
           width: 100%;
           max-width: 100%;
         }
+    }
+    .filter-value-error {
+        line-height: initial;
+        font-size: 12px;
+        color: $dangerColor;
     }
     .form-options {
         display: flex;
