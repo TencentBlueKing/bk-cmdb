@@ -224,10 +224,14 @@ data:
     apiServer:
       # api-server使用的jwt配置
       jwt:
-        # 是否开启jwt认证功能
+        # 是否开启 apigw jwt 认证
         enabled: {{ .Values.common.apiServer.jwt.enabled }}
-        # jwt公钥
+        # apigw jwt 公钥
         publicKey: {{ .Values.common.apiServer.jwt.publicKey }}
+        # 是否开启 esb jwt 认证
+        esbEnabled: {{ .Values.common.apiServer.jwt.esbEnabled }}
+        # esb 的 jwt 公钥
+        esbPublicKey: {{ .Values.common.apiServer.jwt.esbPublicKey }}
 
     # 直接调用gse服务相关配置
     gse:

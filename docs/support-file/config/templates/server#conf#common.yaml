@@ -205,10 +205,14 @@ eventServer:
 apiServer:
   # api-server使用的jwt配置
   jwt:
-    # 是否开启jwt认证功能
-    enabled: false
-    # jwt公钥
+    # 是否开启 apigw jwt 认证
+    enabled: true
+    # apigw jwt 公钥
     publicKey:
+    # 是否开启 esb jwt 认证
+    esbEnabled: true
+    # esb 的 jwt 公钥
+    esbPublicKey:
 
 # 直接调用gse服务相关配置
 gse:
