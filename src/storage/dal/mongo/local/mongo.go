@@ -69,8 +69,14 @@ type MongoConf struct {
 	URI            string
 	RsName         string
 	SocketTimeout  int
-	DisableInsert  bool
+	// ServerSelectionTimeout is the timeout in seconds for the driver to select an available server.
+	ServerSelectionTimeout int
+	DisableInsert          bool
 }
+
+// defaultServerSelectionTimeoutSeconds is the fallback value when ServerSelectionTimeout is not configured.
+// it must be consistent with mongo.DefaultServerSelectionTimeout.
+const defaultServerSelectionTimeoutSeconds = 5
 
 // NewMgo returns new RDB
 func NewMgo(config MongoConf, timeout time.Duration) (*Mongo, error) {
@@ -82,20 +88,26 @@ func NewMgo(config MongoConf, timeout time.Duration) (*Mongo, error) {
 		return nil, fmt.Errorf("mongodb rsName not set")
 	}
 	socketTimeout := time.Second * time.Duration(config.SocketTimeout)
+	serverSelectionTimeoutSeconds := config.ServerSelectionTimeout
+	if serverSelectionTimeoutSeconds <= 0 {
+		serverSelectionTimeoutSeconds = defaultServerSelectionTimeoutSeconds
+	}
+	serverSelectionTimeout := time.Second * time.Duration(serverSelectionTimeoutSeconds)
 	maxConnIdleTime := 25 * time.Minute
 	appName := common.GetIdentification()
 	// do not change this, our transaction plan need it to false.
 	// it's related with the transaction number(eg txnNumber) in a transaction session.
 	disableWriteRetry := false
 	conOpt := options.ClientOptions{
-		MaxPoolSize:     &config.MaxOpenConns,
-		MinPoolSize:     &config.MaxIdleConns,
-		ConnectTimeout:  &timeout,
-		SocketTimeout:   &socketTimeout,
-		ReplicaSet:      &config.RsName,
-		RetryWrites:     &disableWriteRetry,
-		MaxConnIdleTime: &maxConnIdleTime,
-		AppName:         &appName,
+		MaxPoolSize:            &config.MaxOpenConns,
+		MinPoolSize:            &config.MaxIdleConns,
+		ConnectTimeout:         &timeout,
+		SocketTimeout:          &socketTimeout,
+		ServerSelectionTimeout: &serverSelectionTimeout,
+		ReplicaSet:             &config.RsName,
+		RetryWrites:            &disableWriteRetry,
+		MaxConnIdleTime:        &maxConnIdleTime,
+		AppName:                &appName,
 	}
 
 	client, err := mongo.NewClient(options.Client().ApplyURI(config.URI), &conOpt)
@@ -973,7 +985,8 @@ func (c *Collection) BatchCreateIndexes(ctx context.Context, indexes []types.Ind
 	}
 
 	indexView := c.dbc.Database(c.dbname).Collection(c.collName).Indexes()
-	_, err := indexView.CreateMany(ctx, createIndexInfos)
+	// commitQuorum 设为 majority：副本集多数派存活即可提交索引构建，避免 secondary 挂掉时建索引无限等待
+	_, err := indexView.CreateMany(ctx, createIndexInfos, options.CreateIndexes().SetCommitQuorumMajority())
 	if err != nil {
 		mtc.collectErrorCount(c.collName, indexCreateOper)
 		// ignore the following case
@@ -998,7 +1011,10 @@ func (c *Collection) CreateIndex(ctx context.Context, index types.Index) error {
 	}
 
 	indexView := c.dbc.Database(c.dbname).Collection(c.collName).Indexes()
-	_, err = indexView.CreateOne(ctx, createIndexInfo)
+	// commitQuorum 设为 majority：副本集多数派存活即可提交索引构建，避免 secondary 挂掉时建索引无限等待
+	_, err = indexView.CreateOne(ctx, createIndexInfo,
+		options.CreateIndexes().SetCommitQuorumMajority(),
+	)
 	if err != nil {
 		mtc.collectErrorCount(c.collName, indexCreateOper)
 		// ignore the following case
