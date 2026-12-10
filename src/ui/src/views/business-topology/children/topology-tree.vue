@@ -12,15 +12,25 @@
 
 <template>
   <section class="tree-layout" v-bkloading="{ isLoading: $loading(Object.values(request)) }">
-    <bk-input class="tree-search" v-test-id
-      clearable
-      right-icon="bk-icon icon-search"
-      :placeholder="$t('请输入关键词')"
-      v-model.trim="filter">
-    </bk-input>
+    <div class="tree-search-bar">
+      <bk-input class="tree-search" v-test-id
+        clearable
+        right-icon="bk-icon icon-search"
+        :placeholder="$t('请输入关键词')"
+        v-model.trim="filter">
+      </bk-input>
+      <icon-button v-if="isHostListTab"
+        :class="['hide-empty-btn', { 'is-active': hideEmptyNode }]"
+        v-test-id="'hideEmptyNode'"
+        :icon="hideEmptyNode ? 'icon-cc-close-eye' : 'icon-cc-open-eye'"
+        v-bk-tooltips.top="hideEmptyNode ? $t('已隐藏无主机节点，点击显示全部') : $t('隐藏无主机节点')"
+        @click="handleToggleHideEmptyNode">
+      </icon-button>
+    </div>
     <bk-big-tree ref="tree" class="topology-tree" v-test-id
       selectable
-      display-matched-node-descendants
+      :display-matched-node-descendants="!effectiveHideEmptyNode"
+      :filter-method="filterMethod"
       :height="$APP.height - 160"
       :node-height="36"
       :options="{
@@ -39,7 +49,22 @@
         </topology-tree-node>
       </template>
       <template #empty>
+        <div class="empty-filtered-box" v-if="effectiveHideEmptyNode && filter && hasKeywordMatched">
+          <bk-exception type="search-empty" scene="part">
+            <p>{{ $t('暂无含主机的匹配节点') }}</p>
+            <div class="empty-filtered-actions">
+              <bk-button class="text-btn" theme="primary" text @click.stop="handleShowEmptyNodes">
+                {{ $t('显示无主机节点') }}
+              </bk-button>
+              <span class="action-divider">|</span>
+              <bk-button class="text-btn" theme="primary" text @click.stop="handleClearFilter">
+                {{ $t('清空筛选条件') }}
+              </bk-button>
+            </div>
+          </bk-exception>
+        </div>
         <cmdb-table-empty
+          v-else
           slot="empty"
           :stuff="table.stuff"
           @clear="handleClearFilter">
@@ -116,6 +141,8 @@
       return {
         isBlueKing: false,
         filter: RouterQuery.get('keyword', ''),
+        hideEmptyNode: false,
+        hasKeywordMatched: false,
         handleFilter: () => ({}),
         nodeCountType: 'host_count',
         request: {
@@ -143,7 +170,13 @@
     computed: {
       ...mapGetters('objectBiz', ['bizId']),
       ...mapGetters('businessHost', ['topologyModels', 'propertyMap']),
-      ...mapGetters('businessHost', ['selectedNode'])
+      ...mapGetters('businessHost', ['selectedNode']),
+      isHostListTab() {
+        return this.active === 'hostList'
+      },
+      effectiveHideEmptyNode() {
+        return this.isHostListTab && this.hideEmptyNode
+      }
     },
     watch: {
       filter(value) {
@@ -161,6 +194,11 @@
           }
           if (Object.keys(map).includes(value)) {
             this.nodeCountType = map[value]
+          }
+          if (this.$refs.tree) {
+            this.$nextTick(() => {
+              this.applyFilter()
+            })
           }
         }
       },
@@ -237,9 +275,114 @@
           this.filter = value
         })
         this.handleFilter = debounce(() => {
-          this.$refs.tree.filter(this.filter)
-          this.filter && this.setNodeCount(this.$refs.tree.visibleNodes)
+          this.applyFilter()
         }, 300)
+        if (this.filter) {
+          this.applyFilter()
+        }
+      },
+      filterMethod(keyword, node) {
+        const kw = String(keyword).toLowerCase()
+        const selfMatched = String(node.name).toLowerCase()
+          .includes(kw)
+        if (!this.effectiveHideEmptyNode) {
+          return selfMatched
+        }
+        const keywordMatched = selfMatched
+          || (node.parents || []).some(parent => String(parent.name).toLowerCase()
+            .includes(kw))
+        if (!keywordMatched) {
+          return false
+        }
+        if (!node.parent || node.data.bk_obj_id === BUILTIN_MODELS.BUSINESS || this.isContainerNode(node)) {
+          return true
+        }
+        if (node.data.status === 'finished') {
+          return Number(node.data.host_count) > 0
+        }
+        return true
+      },
+      resetNodeVisibility() {
+        const { tree } = this.$refs
+        if (!tree) return
+        const nodes = tree.nodes || []
+        nodes.forEach((node) => {
+          const visible = !node.parent || Boolean(node.parent.expanded && node.parent.state.visible)
+          node.setState('visible', visible)
+        })
+      },
+      applyBrowseHideEmpty() {
+        const { tree } = this.$refs
+        if (!tree) return
+        const nodes = tree.nodes || []
+        nodes.forEach((node) => {
+          if (!node.parent) {
+            node.setState('visible', true)
+            return
+          }
+          const parentVisible = Boolean(node.parent.expanded && node.parent.state.visible)
+          if (!parentVisible) {
+            node.setState('visible', false)
+            return
+          }
+          if (this.isContainerNode(node)) {
+            node.setState('visible', true)
+            return
+          }
+          if (this.effectiveHideEmptyNode && node.data.status === 'finished' && Number(node.data.host_count) === 0) {
+            node.setState('visible', false)
+            return
+          }
+          node.setState('visible', true)
+        })
+        tree.setVirtualScrollList()
+      },
+      async applyFilter() {
+        const { tree } = this.$refs
+        if (!tree) return
+
+        const keyword = this.filter
+
+        if (!keyword) {
+          this.hasKeywordMatched = false
+          this.resetNodeVisibility()
+          tree.filter('')
+          if (this.effectiveHideEmptyNode) {
+            const visibleNodes = tree.visibleNodes || []
+            this.applyBrowseHideEmpty()
+            if (visibleNodes.length) {
+              await this.setNodeCount(visibleNodes)
+            }
+          }
+          return
+        }
+
+        const kw = String(keyword).toLowerCase()
+        this.hasKeywordMatched = (tree.nodes || []).some(node => String(node.name).toLowerCase()
+          .includes(kw))
+
+        this.resetNodeVisibility()
+        tree.filter(keyword)
+
+        const visibleNodes = tree.visibleNodes || []
+        if (!visibleNodes.length) {
+          return
+        }
+
+        await this.setNodeCount(visibleNodes)
+      },
+      handleToggleHideEmptyNode() {
+        this.hideEmptyNode = !this.hideEmptyNode
+        this.$nextTick(() => {
+          this.applyFilter()
+        })
+      },
+      handleShowEmptyNodes() {
+        if (!this.hideEmptyNode) return
+        this.hideEmptyNode = false
+        this.$nextTick(() => {
+          this.applyFilter()
+        })
       },
       destroyWatcher() {
         this.nodeUnwatch && this.nodeUnwatch()
@@ -495,6 +638,9 @@
       handleExpandChange(node) {
         if (!node.expanded || this.isContainerNode(node)) return
         this.setNodeCount([node, ...node.children])
+        if (!this.filter && this.effectiveHideEmptyNode) {
+          this.applyBrowseHideEmpty()
+        }
       },
       async setNodeCount(targetNodes, force = false) {
         const nodes = force
@@ -516,15 +662,18 @@
         })
 
         // targetNodes可能同时存在有传统节点和容器节点，仅当存在对应的节点时才去获取其统计数据
+        const tasks = []
         if (normalNodes.length) {
-          this.setNormalNodeCount(normalNodes)
+          tasks.push(this.setNormalNodeCount(normalNodes, force))
         }
 
         if (containerNodes.length) {
-          this.setContainerNodeCount(containerNodes)
+          tasks.push(this.setContainerNodeCount(containerNodes))
         }
+
+        await Promise.all(tasks)
       },
-      async setNormalNodeCount(nodes) {
+      async setNormalNodeCount(nodes, force = false) {
         try {
           const result = await this.$store.dispatch('objectMainLineModule/getTopoStatistics', {
             bizId: this.bizId,
@@ -535,10 +684,22 @@
           nodes.forEach(({ data }) => {
             // eslint-disable-next-line
             const count = result.find(count => count.bk_obj_id === data.bk_obj_id && count.bk_inst_id === data.bk_inst_id)
+            if (!count) {
+              this.$set(data, 'status', 'error')
+              return
+            }
             this.$set(data, 'status', 'finished')
             this.$set(data, 'host_count', count.host_count)
             this.$set(data, 'service_instance_count', count.service_instance_count)
           })
+          // 仅首次加载统计完成时刷新过滤；主机移出等 force=true 刷新不主动隐藏当前选中节点
+          if (!force && this.effectiveHideEmptyNode && this.$refs.tree) {
+            if (this.filter) {
+              this.$refs.tree.filter(this.filter)
+            } else {
+              this.applyBrowseHideEmpty()
+            }
+          }
         } catch (error) {
           console.error(error)
           nodes.forEach((node) => {
@@ -808,10 +969,52 @@
     .tree-layout {
         overflow: hidden;
     }
-    .tree-search {
-        display: block;
-        width: auto;
-        margin: 0 20px;
+    .tree-search-bar {
+        display: flex;
+        align-items: center;
+        margin: 0 12px;
+        .tree-search {
+            flex: 1;
+            min-width: 0;
+        }
+        .hide-empty-btn {
+            flex: 0 0 30px;
+            width: 30px;
+            height: 30px;
+            min-width: 30px;
+            line-height: 28px;
+            margin-left: 6px;
+            color: #63656e;
+            &:hover {
+                color: $primaryColor;
+                border-color: $primaryColor;
+            }
+            &.is-active {
+                color: $primaryColor;
+                border-color: $primaryColor;
+                background-color: #e1ecff;
+            }
+        }
+    }
+    .empty-filtered-box {
+        color: #63656e;
+        font-size: 14px;
+        .empty-filtered-actions {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 4px;
+            .text-btn {
+                font-size: 12px;
+                height: auto;
+            }
+            .action-divider {
+                color: #dcdee5;
+                font-size: 12px;
+            }
+        }
     }
     .topology-tree {
         padding: 10px 0;
