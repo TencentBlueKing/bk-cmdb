@@ -1912,5 +1912,9 @@
     "联系平台维护人员开启": "Contact the platform maintenance staff to enable it",
     "模型默认分组不可删除": "The default model group cannot be deleted",
     "已自动过滤": "Automatically filtered",
-    "可选的主机：": "Optional host:"
+    "可选的主机：": "Optional host:",
+    "隐藏无主机节点": "Hide nodes without hosts",
+    "已隐藏无主机节点，点击显示全部": "Nodes without hosts are hidden, click to show all",
+    "暂无含主机的匹配节点": "No matching nodes with hosts",
+    "显示无主机节点": "Show nodes without hosts"
 }
