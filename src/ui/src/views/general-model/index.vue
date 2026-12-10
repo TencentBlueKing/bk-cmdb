@@ -231,6 +231,7 @@
   import RouterQuery from '@/router/query'
   import Utils from '@/components/filters/utils'
   import throttle from  'lodash.throttle'
+  import isEqual from 'lodash/isEqual'
   import instanceImportService from '@/service/instance/import'
   import instanceService from '@/service/instance/instance'
   import { resetConditionValue } from '@/components/filters/general-model-filter.js'
@@ -421,7 +422,10 @@
           this.slider.contentShow = show
         })
       },
-      customColumns() {
+      customColumns(newColumns, oldColumns) {
+        if (!this.isColumnApply && isEqual(newColumns, oldColumns)) {
+          return
+        }
         this.setTableHeader()
       },
       objId() {
@@ -661,12 +665,12 @@
         if (this.filterSelected.length >= properties.length && this.isColumnApply) {
           // 列表项减少
           finalProperties = properties
-          this.isColumnApply = false
         } else {
           // 列表项增加
           const newHeaders = this.filterSelected.filter(item => !headerIds.includes(item.bk_property_id))
           finalProperties = properties.concat(newHeaders)
         }
+        this.isColumnApply = false
         // 数组length在没有变化时候，需要先清空数组在赋值。否则表头无法实时更新
         this.table.header = []
         this.$nextTick(() => {
@@ -891,6 +895,8 @@
         this.isColumnApply = true
         this.$store.dispatch('userCustom/saveUsercustom', {
           [this.customConfigKey]: properties.map(property => property.bk_property_id)
+        }).catch(() => {
+          this.isColumnApply = false
         })
         this.columnsConfig.show = false
       },
@@ -898,6 +904,8 @@
         this.isColumnApply = true
         this.$store.dispatch('userCustom/saveUsercustom', {
           [this.customConfigKey]: []
+        }).catch(() => {
+          this.isColumnApply = false
         })
         this.columnsConfig.show = false
       },
