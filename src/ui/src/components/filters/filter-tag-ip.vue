@@ -15,12 +15,12 @@
     v-bk-tooltips="{
       theme: 'filter-tag',
       disabled: value.length < 3,
-      content: value.join('<br>'),
+      content: tooltipContent,
       interactive: true,
       hideOnClick: false,
-      allowHTML: true,
+      allowHTML: false,
       onShow(inst) {
-        inst.setContent(value.join('<br>'))
+        inst.setContent(tooltipContent)
       }
     }"
   >
@@ -47,6 +47,9 @@
       },
       value() {
         return Utils.splitIP(FilterStore.IP.text)
+      },
+      tooltipContent() {
+        return this.value.join('\n')
       },
       displayText() {
         const count = this.value.length
@@ -112,6 +115,7 @@
   .tippy-content {
     max-height: 300px;
     padding: 0 8px;
+    white-space: pre-line;
     @include scrollbar-y(6px);
   }
 }

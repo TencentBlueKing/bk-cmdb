@@ -59,7 +59,6 @@
   import EditableBlock from '@/components/editable-block/index.vue'
   import FilterStore, { setupFilterStore } from '@/components/filters/store'
   import FilterForm from '@/components/filters/filter-form.js'
-  import { LT_REGEXP } from '@/dictionary/regexp'
   import { QUERY_OPERATOR } from '@/utils/query-builder-operator'
 
   export default {
@@ -70,7 +69,8 @@
       const defaultSearchContent = () => {
         let content = ''
         try {
-          content = (JSON.parse(window.sessionStorage.getItem(HOME_HOST_SEARCH_CONTENT_STORE_KEY)) || '').replace(LT_REGEXP, '&lt')
+          const stored = JSON.parse(window.sessionStorage.getItem(HOME_HOST_SEARCH_CONTENT_STORE_KEY))
+          content = typeof stored === 'string' ? stored : ''
         } catch (e) {
           console.error(e)
           content = ''

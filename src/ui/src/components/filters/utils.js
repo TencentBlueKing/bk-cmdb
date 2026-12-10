@@ -407,7 +407,7 @@ export function parseIP(list) {
         }
         cloudIdSet.add(cloudId)
       } else {
-        assetList.push(text.replace(/&lt/g, '<'))
+        assetList.push(text)
       }
     }
   })
