@@ -32,7 +32,7 @@
 
 <script setup>
   import { reactive, ref, onMounted } from 'vue'
-  import { LT_REGEXP, ALL_PROBABLY_IP, AREA_IPV6_IP, AREA_IPV4_IP, IPV6_IP, IPV4_IP } from '@/dictionary/regexp'
+  import { ALL_PROBABLY_IP, AREA_IPV6_IP, AREA_IPV4_IP, IPV6_IP, IPV4_IP } from '@/dictionary/regexp'
   import { getCursorPosition, setCursorPosition } from '@/utils/util'
 
   const props = defineProps({
@@ -73,7 +73,7 @@
   const emit = defineEmits(['keydown', 'focus', 'blur', 'input'])
 
   onMounted(() => {
-    setInputHtml(searchContent.value)
+    setInputText(searchContent.value)
   })
 
   const searchInput = ref(null)
@@ -119,22 +119,97 @@
     return [reg, ip, match]
   }
 
-  const replaceRealIP = (allReg, ip) => {
-    allReg.forEach(reg => ip = ip.replace(reg, '<span class="high-light">$<ip></span>'))
-    return ip
+  const splitHighlightSegments = (text, regs) => {
+    let segments = [{ text, highlight: false }]
+    regs.forEach((reg) => {
+      const nextSegments = []
+      segments.forEach((seg) => {
+        if (seg.highlight) {
+          nextSegments.push(seg)
+          return
+        }
+        let lastIndex = 0
+        const re = new RegExp(reg.source, reg.flags)
+        let matched = re.exec(seg.text)
+        while (matched) {
+          if (matched.index > lastIndex) {
+            nextSegments.push({ text: seg.text.slice(lastIndex, matched.index), highlight: false })
+          }
+          const matchedText = matched.groups?.ip ?? matched[0]
+          nextSegments.push({ text: matchedText, highlight: true })
+          lastIndex = matched.index + matched[0].length
+          if (matched[0].length === 0) {
+            re.lastIndex += 1
+          }
+          matched = re.exec(seg.text)
+        }
+        if (lastIndex < seg.text.length) {
+          nextSegments.push({ text: seg.text.slice(lastIndex), highlight: false })
+        }
+      })
+      segments = nextSegments
+    })
+    return segments
   }
-  const getNewHtml = content => content.replace(ALL_PROBABLY_IP, (val) => {
-    // val为所有可能是IP的数据，在这里筛选出符合条件的IP
-    const [reg, ip, matched] = getMatchIP(val)
-    return matched[0] ? replaceRealIP(reg, ip) : val
-  })
+
+  const buildHighlightFragment = (content = '') => {
+    const fragment = document.createDocumentFragment()
+    let plainBuffer = ''
+    const flushPlain = () => {
+      if (plainBuffer) {
+        fragment.appendChild(document.createTextNode(plainBuffer))
+        plainBuffer = ''
+      }
+    }
+
+    let lastIndex = 0
+    const tokenReg = new RegExp(ALL_PROBABLY_IP.source, ALL_PROBABLY_IP.flags)
+    let tokenMatch = tokenReg.exec(content)
+    while (tokenMatch) {
+      const token = tokenMatch[0]
+      if (!token) {
+        tokenReg.lastIndex += 1
+        tokenMatch = tokenReg.exec(content)
+        continue
+      }
+      if (tokenMatch.index > lastIndex) {
+        plainBuffer += content.slice(lastIndex, tokenMatch.index)
+      }
+      // token为所有可能是IP的数据，在这里筛选出符合条件的IP
+      const [regs, ip, matched] = getMatchIP(token)
+      if (matched[0]) {
+        const segments = splitHighlightSegments(ip, regs)
+        for (const seg of segments) {
+          if (seg.highlight) {
+            flushPlain()
+            const span = document.createElement('span')
+            span.className = 'high-light'
+            span.textContent = seg.text
+            fragment.appendChild(span)
+          } else {
+            plainBuffer += seg.text
+          }
+        }
+      } else {
+        plainBuffer += token
+      }
+      lastIndex = tokenMatch.index + token.length
+      tokenMatch = tokenReg.exec(content)
+    }
+
+    if (lastIndex < content.length) {
+      plainBuffer += content.slice(lastIndex)
+    }
+    flushPlain()
+    return fragment
+  }
 
   const setSearchContent = (val = '') => {
     searchContent.value = val
     emit('input', val)
   }
-  const setInputHtml = (html = '') => {
-    searchInput.value.innerHTML = html
+  const setInputText = (text = '') => {
+    searchInput.value.textContent = text
   }
   // 处理数据高光
   const setHighlight = () => {
@@ -142,7 +217,9 @@
     const content = searchContent.value
     const cursor = getCursorPosition(searchInput.value)
     pasteData.cursor = cursor
-    setInputHtml(getNewHtml(content.replace(LT_REGEXP, '&lt')))
+    const fragment = buildHighlightFragment(content)
+    searchInput.value.textContent = ''
+    searchInput.value.appendChild(fragment)
     setCursorPosition(searchInput.value, cursor)
   }
   // 处理input/compositionend设置内容逻辑
@@ -175,9 +252,9 @@
     if (!(ipList.size || props.blurParse) || !props.isExact) {
       return
     }
-    const newHtml = Array.from(ipList).join('\n')
-    setSearchContent(newHtml)
-    setInputHtml(newHtml)
+    const newText = Array.from(ipList).join('\n')
+    setSearchContent(newText)
+    setInputText(newText)
   }
 
   const handlePaste = (event) => {
@@ -201,7 +278,7 @@
   const handleClear = (event) => {
     initPasteData()
     setSearchContent()
-    setInputHtml()
+    setInputText()
     event?.preventDefault()
   }
   const handleFocus = (event) => {

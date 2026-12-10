@@ -325,11 +325,12 @@ const FilterStore = new Vue({
     setupIPQuery() {
       const query = QS.parse(RouterQuery.get('ip'))
       const { text = '', exact = 'true', inner = 'true', outer = 'true' } = query
+      const ipText = typeof text === 'string' ? text : ''
       this.IP = {
-        text: text.replace(/,/g, '\n'),
-        exact: exact.toString() === 'true',
-        inner: inner.toString() === 'true',
-        outer: outer.toString() === 'true'
+        text: ipText.replace(/,/g, '\n'),
+        exact: String(exact) === 'true',
+        inner: String(inner) === 'true',
+        outer: String(outer) === 'true'
       }
     },
     initCondition() {
