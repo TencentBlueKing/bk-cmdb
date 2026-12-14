@@ -418,6 +418,7 @@ mongodb:
     mechanism: xxx
     rsName: xxx
     socketTimeoutSeconds: xxx
+    serverSelectionTimeoutSeconds: xxx
   watch:
     usr: xxx
     pwd: xxx
@@ -428,6 +429,7 @@ mongodb:
     mechanism: xxx
     rsName: xxx
     socketTimeoutSeconds: xxx
+    serverSelectionTimeoutSeconds: xxx
 ```
 
 ### 2. 使用外接redis

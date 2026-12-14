@@ -41,6 +41,15 @@ const (
 	// MinimumSocketTimeout TODO
 	// if timeout less than the minimum value, use minimum value
 	MinimumSocketTimeout = 5
+	// DefaultServerSelectionTimeout TODO
+	// if serverSelectionTimeout isn't configured, use default value
+	DefaultServerSelectionTimeout = 5
+	// MaximumServerSelectionTimeout TODO
+	// if serverSelectionTimeout exceeds maximum value, use maximum value
+	MaximumServerSelectionTimeout = 15
+	// MinimumServerSelectionTimeout TODO
+	// if serverSelectionTimeout less than the minimum value, use minimum value
+	MinimumServerSelectionTimeout = 3
 )
 
 // Config config
@@ -56,11 +65,13 @@ type Config struct {
 	MaxIdleConns  uint64
 	RsName        string
 	SocketTimeout int
-	DisableInsert bool
+	// ServerSelectionTimeout is the timeout in seconds for the driver to select an available server.
+	ServerSelectionTimeout int
+	DisableInsert          bool
 }
 
 // BuildURI return mongo uri according to  https://docs.mongodb.com/manual/reference/connection-string/
-// format example: mongodb://[username:password@]host1[:port1][,host2[:port2],...[,hostN[:portN]]][/[database][?options]]
+// example: mongodb://[username:password@]host1[:port1][,host2[:port2],...[,hostN[:portN]]][/[database][?options]]
 func (c Config) BuildURI() string {
 	if c.Connect != "" {
 		return c.Connect
@@ -84,7 +95,9 @@ func (c Config) GetMongoConf() local.MongoConf {
 		URI:           c.BuildURI(),
 		RsName:        c.RsName,
 		SocketTimeout: c.SocketTimeout,
-		DisableInsert: c.DisableInsert,
+		// ServerSelectionTimeout is the timeout for the driver to select an available server.
+		ServerSelectionTimeout: c.ServerSelectionTimeout,
+		DisableInsert:          c.DisableInsert,
 	}
 }
 
@@ -96,6 +109,8 @@ func (c Config) GetMongoClient() (db dal.RDB, err error) {
 		URI:           c.BuildURI(),
 		RsName:        c.RsName,
 		SocketTimeout: c.SocketTimeout,
+		// ServerSelectionTimeout is the timeout for the driver to select an available server.
+		ServerSelectionTimeout: c.ServerSelectionTimeout,
 	}
 	db, err = local.NewMgo(mongoConf, time.Minute)
 	if err != nil {

@@ -400,27 +400,33 @@ func Mongo(prefix string) (mongo.Config, error) {
 		c.MaxIdleConns = mongo.MinimumMaxIdleOpenConns
 	}
 
-	if !parser.isSet(prefix + ".socketTimeoutSeconds") {
-		blog.Errorf("can not find mongo.socketTimeoutSeconds config, use default value: %d",
-			mongo.DefaultSocketTimeout)
-		c.SocketTimeout = mongo.DefaultSocketTimeout
-		return c, nil
-	}
+	c.ServerSelectionTimeout = getIntConfigWithBound(parser, prefix+".serverSelectionTimeoutSeconds",
+		mongo.DefaultServerSelectionTimeout, mongo.MinimumServerSelectionTimeout, mongo.MaximumServerSelectionTimeout)
 
-	c.SocketTimeout = parser.getInt(prefix + ".socketTimeoutSeconds")
-	if c.SocketTimeout > mongo.MaximumSocketTimeout {
-		blog.Errorf("mongo.socketTimeoutSeconds config %d exceeds maximum value, use maximum value %d",
-			c.SocketTimeout, mongo.MaximumSocketTimeout)
-		c.SocketTimeout = mongo.MaximumSocketTimeout
-	}
-
-	if c.SocketTimeout < mongo.MinimumSocketTimeout {
-		blog.Errorf("mongo.socketTimeoutSeconds config %d less than minimum value, use minimum value %d",
-			c.SocketTimeout, mongo.MinimumSocketTimeout)
-		c.SocketTimeout = mongo.MinimumSocketTimeout
-	}
+	c.SocketTimeout = getIntConfigWithBound(parser, prefix+".socketTimeoutSeconds",
+		mongo.DefaultSocketTimeout, mongo.MinimumSocketTimeout, mongo.MaximumSocketTimeout)
 
 	return c, nil
+}
+
+// getIntConfigWithBound 读取整型配置：未配置用默认值，超出 [min, max] 范围时取边界值
+func getIntConfigWithBound(parser *viperParser, key string, def, min, max int) int {
+	if !parser.isSet(key) {
+		blog.Errorf("can not find %s config, use default value: %d", key, def)
+		return def
+	}
+
+	val := parser.getInt(key)
+	if val > max {
+		blog.Errorf("%s config %d exceeds maximum value, use maximum value %d", key, val, max)
+		val = max
+	}
+	if val < min {
+		blog.Errorf("%s config %d less than minimum value, use minimum value %d", key, val, min)
+		val = min
+	}
+
+	return val
 }
 
 // Kafka return kafka configuration information according to the prefix.
