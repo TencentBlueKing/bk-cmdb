@@ -1143,11 +1143,15 @@ func indexingDeletedTableInst(input *monstachemap.ProcessPluginInput) error {
 
 // indexingTableInst indexing the table property instance.
 func indexingTableInst(input *monstachemap.MapperPluginInput, output *monstachemap.MapperPluginOutput) error {
+	if input.Document[common.BKInstIDField] == nil {
+		return fmt.Errorf("missing: %s", common.BKInstIDField)
+	}
 	instIdStr, err := getMetaIdToStr(input.Document[common.BKInstIDField])
 	if err != nil {
 		return fmt.Errorf("missing: %s, err: %v", common.BKInstIDField, err)
 	}
-	instId, err := util.GetInt64ByInterface(instIdStr)
+
+	instId, err := util.GetInt64ByInterface(input.Document[common.BKInstIDField])
 	if err != nil {
 		log.Printf("get inst id failed, err: %v", err)
 	}

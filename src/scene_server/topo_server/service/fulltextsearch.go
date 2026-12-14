@@ -82,7 +82,9 @@ var (
 	esQueryStringLengthLimit = 50
 
 	// tableFulltextRegex table fulltext search regex.
-	tableFulltextRegex = fmt.Sprintf("%s...%s", metadata.TablePropertyName, metadata.IndexPropertyTypeKeyword)
+	// "tables...keyword" 不是 Elasticsearch query_string 可识别的 wildcard，
+	// 父文档的 tables 字段永远匹配不到。改成 "tables.*.*.keyword" 后可命中
+	tableFulltextRegex = fmt.Sprintf("%s.*.*.%s", metadata.TablePropertyName, metadata.IndexPropertyTypeKeyword)
 )
 
 // SearchResult fulltext search result.
