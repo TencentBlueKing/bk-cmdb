@@ -17,6 +17,7 @@
   import { t } from '@/i18n'
   import store from '@/store'
   import { OPERATION } from '@/dictionary/iam-auth'
+  import { BUILTIN_MODELS } from '@/dictionary/model-constants.js'
 
   const props = defineProps({
     value: {
@@ -59,8 +60,8 @@
       isReadonly.value = false
       list.value = results
       loading.value = false
-    } catch ({ permission }) {
-      if (permission) {
+    } catch (error) {
+      if (error?.permission) {
         localValue.value = resetValue()
         isNoauth.value = true
         isReadonly.value = true
@@ -106,6 +107,9 @@
     emit('toggle', active)
   }
   const auth = computed(() => {
+    if (props.objId === BUILTIN_MODELS.HOST) {
+      return { type: OPERATION.R_RESOURCE_HOST }
+    }
     const relationModel = store.getters['objectModelClassify/getModelById'](props.objId)
     return { type: OPERATION.R_INST, relation: [relationModel.id] }
   })

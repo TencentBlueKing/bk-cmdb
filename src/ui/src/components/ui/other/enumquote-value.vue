@@ -13,6 +13,7 @@
 <script setup>
   import { computed, ref, watchEffect } from 'vue'
   import routerActions from '@/router/actions'
+  import { BUILTIN_MODELS } from '@/dictionary/model-constants.js'
   import { getModelInstanceByIds, getModelInstanceDetailRoute } from '@/service/instance/common'
   import Loading from '@/components/loading/index.vue'
   import FlexTag from '@/components/ui/flex-tag'
@@ -37,24 +38,51 @@
   const modelId = computed(() => options.value?.[0]?.bk_obj_id)
 
   const list = ref([])
+  const isLoading = ref(false)
+  const isFallback = ref(false)
   const requestId = Symbol()
+  let reqSeq = 0
+
   watchEffect(async () => {
+    reqSeq += 1
+    const currentSeq = reqSeq
     if (!instIds.value.length) {
       list.value = []
+      isFallback.value = false
+      isLoading.value = false
       return
     }
 
+    isLoading.value = true
     try {
       const result = await getModelInstanceByIds(modelId.value, instIds.value, { requestId })
+      if (currentSeq !== reqSeq) return
       list.value = result
+      isFallback.value = false
     } catch (error) {
-      list.value = []
+      if (currentSeq !== reqSeq) return
+      if (modelId.value === BUILTIN_MODELS.HOST && error?.permission) {
+        list.value = instIds.value.map(id => ({
+          modelId: modelId.value,
+          id,
+          name: String(id)
+        }))
+        isFallback.value = true
+      } else {
+        list.value = []
+        isFallback.value = false
+      }
+    } finally {
+      if (currentSeq === reqSeq) {
+        isLoading.value = false
+      }
     }
   })
 
   const tagList = computed(() => list.value.map(item => item.name))
 
   const handleGoDetail = (index) => {
+    if (isFallback.value) return
     const item = list.value[index]
     const route = getModelInstanceDetailRoute(item.modelId, item.id, item)
     routerActions.open(route)
@@ -63,9 +91,15 @@
 
 <template>
   <div class="enumquote-value">
-    <loading :loading="$loading(requestId)">
+    <loading :loading="isLoading">
       <div class="empty" v-if="!list.length">--</div>
-      <flex-tag v-else :is-link-style="true" :list="tagList" @click="handleGoDetail"></flex-tag>
+      <flex-tag
+        v-else
+        :is-link-style="!isFallback"
+        :is-text-style="isFallback"
+        :list="tagList"
+        @click="handleGoDetail">
+      </flex-tag>
     </loading>
   </div>
 </template>

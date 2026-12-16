@@ -17,8 +17,7 @@ const getSearchUrl = (type) => {
   // 不同接口的权限不同
   const urls = {
     biz: 'findmany/hosts/search/with_biz',
-    resource: 'findmany/hosts/search/resource',
-    noauth: 'findmany/hosts/search/noauth'
+    resource: 'findmany/hosts/search/resource'
   }
   return urls[type]
 }
@@ -53,35 +52,29 @@ const getResourceHosts = ({ params, config }) => {
   }
 }
 
-const getHosts = ({ params, config }) => {
-  try {
-    return getMany('noauth', { params, config })
-  } catch (error) {
-    Promise.reject(error)
-  }
-}
+const getHostSearchUrlByBiz = bizId => getSearchUrl(bizId > 0 ? 'biz' : 'resource')
 
 // 在模型引用-根据名称(ip)查询主机使用
 const find = async ({ bk_biz_id: bizId, params, config }) => {
   try {
-    const url = getSearchUrl('noauth')
+    const url = getHostSearchUrlByBiz(bizId)
     const { count = 0, info: list = [] } = await http.post(url, {
-      bk_biz_id: bizId || -1,
+      bk_biz_id: bizId > 0 ? bizId : -1,
       ...params
     }, config)
     return { count, list }
   } catch (error) {
     console.error(error)
-    return null
+    return Promise.reject(error)
   }
 }
 
 // 在模型关联-查询主机详情中使用
 const findOne = async ({ bk_host_id: hostId, bk_biz_id: bizId, config }) => {
   try {
-    const url = getSearchUrl('noauth')
+    const url = getHostSearchUrlByBiz(bizId)
     const { info } = await http.post(url, {
-      bk_biz_id: bizId || -1,
+      bk_biz_id: bizId > 0 ? bizId : -1,
       condition: [
         { bk_obj_id: 'biz', condition: [], fields: [] },
         { bk_obj_id: 'set', condition: [], fields: [] },
@@ -98,16 +91,16 @@ const findOne = async ({ bk_host_id: hostId, bk_biz_id: bizId, config }) => {
     return instance ? instance.host : null
   } catch (error) {
     console.error(error)
-    return null
+    return Promise.reject(error)
   }
 }
 
 // 在模型引用-根据ids查询主机使用
 const findByIds = async ({ ids, bk_biz_id: bizId, config }) => {
   try {
-    const url = getSearchUrl('noauth')
+    const url = getHostSearchUrlByBiz(bizId)
     const { count = 0, info: list = [] } = await http.post(url, {
-      bk_biz_id: bizId || -1,
+      bk_biz_id: bizId > 0 ? bizId : -1,
       condition: [
         { bk_obj_id: 'biz', condition: [], fields: [] },
         { bk_obj_id: 'set', condition: [], fields: [] },
@@ -122,6 +115,7 @@ const findByIds = async ({ ids, bk_biz_id: bizId, config }) => {
     return { count, list }
   } catch (error) {
     console.error(error)
+    return Promise.reject(error)
   }
 }
 
@@ -135,6 +129,5 @@ export default {
   findByIds,
   getBizHosts,
   getResourceHosts,
-  getHosts,
   getSearchUrl
 }

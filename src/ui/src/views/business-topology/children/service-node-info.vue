@@ -629,7 +629,7 @@
           operator: '$eq',
           value: selectedNode.data.bk_inst_id
         })
-        const data = await hostSearchService.getHosts({
+        const data = await hostSearchService.getBizHosts({
           params: {
             ...conditionParams,
             bk_biz_id: this.business,

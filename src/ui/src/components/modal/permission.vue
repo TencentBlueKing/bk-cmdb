@@ -47,7 +47,9 @@
         },
         callbackUrl: '',
         relatedPermission: null,
-        dialogPos: {}
+        dialogPos: {},
+        lastPermissionKey: '',
+        lastClosedAt: 0
       }
     },
     watch: {
@@ -57,6 +59,8 @@
             this.$refs.main.doTableLayout()
             this.setDialogPos()
           }, 0)
+        } else {
+          this.lastClosedAt = Date.now()
         }
       },
       '$APP.height'() {
@@ -64,8 +68,39 @@
       }
     },
     methods: {
+      getPermissionKey(permission) {
+        const actions = permission?.actions || []
+        return actions.map((action) => {
+          const types = (action.related_resource_types || []).map(({ type, instances = [] }) => {
+            const instKeys = instances
+              .map(paths => paths.map(item => `${item.type}:${item.id}`).join('/'))
+              .sort()
+              .join(',')
+            return `${type}[${instKeys}]`
+          })
+            .sort()
+            .join(';')
+          return `${action.id}(${types})`
+        })
+          .sort()
+          .join('|')
+      },
       show(permission, authResults, callbackUrl = '', relatedPermission = null) {
-        this.permission = this.getPermission(permission, authResults)
+        if (this.isModalShow) {
+          return
+        }
+        const nextPermission = this.getPermission(permission, authResults)
+        const permissionKey = this.getPermissionKey(nextPermission)
+        if (
+          permissionKey
+          && permissionKey === this.lastPermissionKey
+          && !authResults
+          && Date.now() - this.lastClosedAt < 500
+        ) {
+          return
+        }
+        this.lastPermissionKey = permissionKey
+        this.permission = nextPermission
         this.applied = false
         this.callbackUrl = callbackUrl
         this.relatedPermission = relatedPermission

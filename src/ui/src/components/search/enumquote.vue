@@ -58,8 +58,16 @@
     if (!refModelInstIds.value.length || !isInfoType.value) {
       return
     }
-    const result = await getModelInstanceByIds(refModelId.value, refModelInstIds.value)
-    infoValue.value = result?.map?.(item => item.name)?.join(' | ') || '--'
+    try {
+      const result = await getModelInstanceByIds(refModelId.value, refModelInstIds.value)
+      infoValue.value = result?.map?.(item => item.name)?.join(' | ') || '--'
+    } catch (error) {
+      if (refModelId.value === BUILTIN_MODELS.HOST && error?.permission) {
+        infoValue.value = refModelInstIds.value.join(' | ')
+      } else {
+        infoValue.value = '--'
+      }
+    }
   })
 </script>
 <script>
