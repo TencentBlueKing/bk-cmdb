@@ -78,8 +78,7 @@ class GrabAPIPlugin {
           'post hosts/update',
           'post findmany/inst/association/object/${currentModelId}/inst_id/${currentInstId}/offset/${offset}/limit/${limit}/web',
           'post findmany/hosts/search/with_biz',
-          'post findmany/hosts/search/resource',
-          'post findmany/hosts/search/noauth'
+          'post findmany/hosts/search/resource'
         ]
         const orders = {
           拓扑: ['topoinstnode', '^topo', 'topomodelmainline'],

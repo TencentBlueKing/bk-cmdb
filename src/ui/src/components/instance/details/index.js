@@ -74,7 +74,12 @@ const createDetails = () => {
   return new Component({ store, i18n })
 }
 export default function (options) {
-  Object.assign(state, options)
+  Object.assign(state, {
+    bk_obj_id: null,
+    bk_inst_id: null,
+    bk_biz_id: null,
+    title: null
+  }, options)
   const details = createDetails()
   details.$mount()
   visible.value = true

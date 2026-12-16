@@ -105,37 +105,80 @@ export const IAM_VIEWS_INST_NAME = {
     const business = list.find(business => business.bk_biz_id === Number(id))
     return business.bk_biz_name
   },
-  async [IAM_VIEWS.HOST](vm, id) {
+  async [IAM_VIEWS.HOST](vm, id, relations = []) {
     const action = 'hostSearch/searchHost'
+    const bizRelation = relations.find(([type]) => type === IAM_VIEWS.BIZ)
+    const bizId = bizRelation ? Number(bizRelation[1]) : null
 
     const result = await CombineRequest.setup(action, async (data) => {
-      const hostIdList = data.map(Number)
-      const hostCondition = {
-        field: 'bk_host_id',
-        operator: '$in',
-        value: hostIdList
-      }
-      const params = {
-        bk_biz_id: -1,
+      const bizHostMap = new Map()
+      const resourceHostIds = new Set()
+
+      data.forEach(({ hostId, bizId: itemBizId }) => {
+        if (itemBizId > 0) {
+          if (!bizHostMap.has(itemBizId)) {
+            bizHostMap.set(itemBizId, new Set())
+          }
+          bizHostMap.get(itemBizId).add(hostId)
+        } else {
+          resourceHostIds.add(hostId)
+        }
+      })
+
+      const buildParams = (hostIdList, bkBizId = -1) => ({
+        bk_biz_id: bkBizId,
         condition: ['biz', 'set', 'module', 'host'].map(model => ({
           bk_obj_id: model,
-          condition: model === 'host' ? [hostCondition] : [],
+          condition: model === 'host' ? [{
+            field: 'bk_host_id',
+            operator: '$in',
+            value: hostIdList
+          }] : [],
           fields: []
         })),
         ip: { flag: 'bk_host_innerip', exact: 1, data: [] }
-      }
-
-      // 这个的前置场景是主机的编辑，无论编辑的业务主机/资源池主机，在进入到操作入口时应该具体了入口权限，因此这里使用无需鉴权的查询
-      const { info } = await hostSearchService.getHosts({
-        params,
-        config: { ...requestConfigBase(`${action}${hostIdList.join('')}`) }
       })
 
-      return info
-    }).add(id)
+      const requests = []
+      bizHostMap.forEach((idSet, groupBizId) => {
+        const hostIdList = [...idSet]
+        requests.push(hostSearchService.getBizHosts({
+          params: buildParams(hostIdList, groupBizId),
+          config: {
+            ...requestConfigBase(`${action}_biz_${groupBizId}_${hostIdList.join('_')}`),
+            globalPermission: false,
+            globalError: false
+          }
+        }))
+      })
 
-    const { host } = result.find(({ host }) => host.bk_host_id === Number(id)) || {}
-    return `${foreignkey(host.bk_cloud_id)}: ${host.bk_host_innerip}`
+      if (resourceHostIds.size) {
+        const hostIdList = [...resourceHostIds]
+        requests.push(hostSearchService.getResourceHosts({
+          params: buildParams(hostIdList, -1),
+          config: {
+            ...requestConfigBase(`${action}_resource_${hostIdList.join('_')}`),
+            globalPermission: false,
+            globalError: false
+          }
+        }))
+      }
+
+      const responses = await Promise.allSettled(requests)
+      return responses.reduce((acc, res) => {
+        if (res.status === 'fulfilled' && Array.isArray(res.value?.info)) {
+          acc.push(...res.value.info)
+        }
+        return acc
+      }, [])
+    }).add({ hostId: Number(id), bizId })
+
+    const { host } = (result || []).find(({ host }) => host?.bk_host_id === Number(id)) || {}
+    if (!host) {
+      return id
+    }
+    const ip = host.bk_host_innerip || host.bk_host_innerip_v6
+    return ip ? `${foreignkey(host.bk_cloud_id)}: ${ip}` : id
   },
   async [IAM_VIEWS.RESOURCE_SOURCE_POOL_DIRECTORY](vm, id) {
     const directoryList = await getResourceDirectoryList(vm)

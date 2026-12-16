@@ -15,6 +15,7 @@ import businessSearchService from '@/service/business/search'
 import instanceSearchService from '@/service/instance/search'
 import businessSetService from '@/service/business-set/index.js'
 import projectSetService from '@/service/project/index.js'
+import CombineRequest from '@/api/combine-request.js'
 import { BUILTIN_MODELS, BUILTIN_MODEL_PROPERTY_KEYS, BUILTIN_MODEL_ROUTEPARAMS_KEYS } from '@/dictionary/model-constants.js'
 import {
   MENU_RESOURCE_INSTANCE_DETAILS,
@@ -150,7 +151,33 @@ export const searchInstanceByName = async (modelId, name, options, config) => {
   throw Error('not found model service find method')
 }
 
+const findHostsByIds = async (instIds, config = {}) => {
+  const { list = [] } = await CombineRequest.setup('instanceCommon/findHostsByIds', async (payloads) => {
+    const allIds = [...new Set(payloads.flatMap(item => item.ids).map(Number)
+      .filter(id => !Number.isNaN(id)))]
+    if (!allIds.length) {
+      return { count: 0, list: [] }
+    }
+    const globalPermission = payloads.some(item => item.config?.globalPermission !== false)
+    const globalError = payloads.some(item => item.config?.globalError !== false)
+    return hostSearchService.findByIds({
+      ids: allIds,
+      config: {
+        globalPermission,
+        globalError
+      }
+    })
+  }).add({ ids: instIds, config }) || {}
+
+  const idSet = new Set(instIds.map(Number))
+  const filteredList = list.filter(({ host }) => idSet.has(host?.bk_host_id))
+  return { count: filteredList.length, list: filteredList }
+}
+
 export const searchInstanceByIds = async (modelId, instIds, config) => {
+  if (modelId === BUILTIN_MODELS.HOST) {
+    return findHostsByIds(instIds, config)
+  }
   const service = getService(modelId)
 
   if (service.find) {
@@ -215,7 +242,7 @@ export const getModelInstanceOptions = async (modelId, instName, instIds, option
 }
 
 export const getModelInstanceByIds = async (modelId, instIds, config) => {
-  const { list } = await searchInstanceByIds(modelId, instIds, config) || {}
+  const { list = [] } = await searchInstanceByIds(modelId, instIds, config) || {}
   const idKey = getIdKey(modelId)
   const nameKey = getNameKey(modelId)
   const newList = list.map(item => ({

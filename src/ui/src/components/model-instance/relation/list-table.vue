@@ -386,7 +386,7 @@
           fields: [],
           condition: model === 'host' ? [hostCondition] : []
         }))
-        return hostSearchService.getHosts({
+        return hostSearchService.getResourceHosts({
           params: {
             bk_biz_id: -1,
             condition,
