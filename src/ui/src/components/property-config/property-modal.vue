@@ -44,7 +44,10 @@
                 :value="property.id"
                 @change="handleChangeChecked(property, ...arguments)">
                 <div
-                  v-bk-tooltips.top-start="{ content: $t('该字段不支持配置'), disabled: !isDisabled(property) }">
+                  v-bk-tooltips.top-start="{
+                    content: getPropertyTips(property),
+                    disabled: !getPropertyTips(property)
+                  }">
                   {{property.bk_property_name}}
                 </div>
               </bk-checkbox>
@@ -125,7 +128,21 @@
         return this.localSelected.some(target => target.id === property.id)
       },
       isDisabled(property) {
-        return !property?.editable || property.bk_property_type === PROPERTY_TYPES.INNER_TABLE
+        if (property.bk_property_type === PROPERTY_TYPES.INNER_TABLE) {
+          return true
+        }
+        return !property?.editable && !this.isChecked(property)
+      },
+      getPropertyTips(property) {
+        if (property.bk_property_type === PROPERTY_TYPES.INNER_TABLE) {
+          return this.$t('该字段不支持配置')
+        }
+        if (!property?.editable) {
+          return this.isChecked(property)
+            ? this.$t('模板字段不可编辑弹窗移除提示')
+            : this.$t('模板字段不可编辑弹窗提示')
+        }
+        return ''
       },
       handleChangeChecked(property, checked) {
         if (checked) {
@@ -145,6 +162,7 @@
       },
       handleConfirm() {
         this.$emit('update:selectedList', this.localSelected)
+        this.$emit('confirm', this.localSelected)
       },
       hanldeFilterProperty() {
         this.setPropertyList()

@@ -24,7 +24,8 @@
     id: number,
     'bk_property_id': string,
     'bk_isapi': boolean,
-    'bk_property_group': string
+    'bk_property_group': string,
+    editable?: boolean
   }
 
   interface IPropertyGroup {
@@ -127,7 +128,13 @@
         return !excludeType.includes(property.bk_property_type)
       }
 
-      const htmlEncode = (str) => filterXSS(str)
+      const isUneditable = (property: IProperty) => property?.editable === false
+
+      const handleModalConfirm = () => {
+        emit('change')
+      }
+
+      const htmlEncode = str => filterXSS(str)
 
       return {
         selectedList,
@@ -139,24 +146,35 @@
         propertyConfig,
         propertyFormEl,
         isRequired,
+        isUneditable,
         htmlEncode,
         handleSelectField,
         handleRemoveField,
-        handleChange
+        handleChange,
+        handleModalConfirm
       }
     },
     methods: {
       async validateAll() {
+        const hasUneditable = this.selectedList.some(property => this.isUneditable(property))
+        if (hasUneditable) {
+          this.$el?.querySelector?.('.form-item.is-uneditable')?.scrollIntoView?.({
+            behavior: 'smooth',
+            block: 'center'
+          })
+        }
+
         // 获得每一个表单元素的校验方法
         const validates = (this.$refs.propertyFormEl || [])
           .map(formElement => formElement.$validator.validateAll())
 
+        let formValid = true
         if (validates.length) {
           const results = await Promise.all(validates)
-          return results.every(valid => valid)
+          formValid = results.every(valid => valid)
         }
 
-        return true
+        return formValid && !hasUneditable
       },
       async validate() {
         const propertyFormEls = this.$refs.propertyFormEl || []
@@ -206,7 +224,7 @@
             :max-width="560"
             :gap="24"
             :max-columns="maxColumns">
-            <grid-item class="form-item" required
+            <grid-item :class="['form-item', { 'is-uneditable': isUneditable(property) }]" required
               v-for="property in configGroupedProperties[groupIndex]"
               :key="property.id"
               :label="property.bk_property_name"
@@ -234,6 +252,9 @@
                 v-model="propertyConfig[property.id]"
                 @change="handleChange">
               </property-form-element>
+              <div class="uneditable-tips" v-if="isUneditable(property)">
+                {{$t('模板字段不可编辑移除提示')}}
+              </div>
               <template #append>
                 <i class="item-remove bk-icon icon-close" @click="handleRemoveField(property)"></i>
               </template>
@@ -246,7 +267,8 @@
       :visible.sync="propertyModalVisible"
       :selected-list.sync="selectedList"
       :sorted-groups="sortedGroups"
-      :grouped-properties="groupedProperties">
+      :grouped-properties="groupedProperties"
+      @confirm="handleModalConfirm">
     </property-modal>
   </div>
 </template>
@@ -281,6 +303,13 @@
           .item-remove {
             opacity: 1;
           }
+        }
+
+        .uneditable-tips {
+          margin-top: 4px;
+          font-size: 12px;
+          line-height: 16px;
+          color: $dangerColor;
         }
 
         .item-remove {

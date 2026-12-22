@@ -12,6 +12,7 @@
 
 <script lang="ts">
   import { computed, defineComponent, PropType, ref, nextTick } from 'vue'
+  import { t } from '@/i18n'
   import PropertyFormElement from '@/components/ui/form/property-form-element.vue'
   import { PROPERTY_TYPES } from '@/dictionary/property-constants'
 
@@ -57,11 +58,21 @@
 
       const isEditable = computed(() => props.property.editable && !props.property.bk_isapi)
 
+      const uneditableTips = computed(() => {
+        if (props.property?.editable === false) {
+          return t('模板字段不可编辑详情提示')
+        }
+        return t('系统限定不可修改')
+      })
+
       const isEditing = computed(() => props.property === props.editState.property)
 
       const formElementFontSize = computed(() => (props.formElementSize === 'small' ? 'normal' : 'medium'))
 
       const setEditState = (property: IProperty) => {
+        if (!isEditable.value) {
+          return
+        }
         const value = (props.value === null || props.value === undefined) ? '' : props.value
         emit('update:editState', { value, property })
         nextTick(() => {
@@ -128,6 +139,7 @@
 
       return {
         isEditable,
+        uneditableTips,
         isEditing,
         setEditState,
         handleClickOutSide,
@@ -159,11 +171,11 @@
       <div class="property-actions" v-show="!isEditing">
         <cmdb-auth
           tag="i"
-          class="icon-cc-edit-shape property-edit-button"
+          :class="['icon-cc-edit-shape', 'property-edit-button', { disabled: !isEditable }]"
           :auth="auth"
           v-bk-tooltips="{
             disabled: isEditable,
-            content: $t('系统限定不可修改'),
+            content: uneditableTips,
             placement: 'top'
           }"
           @click="setEditState(property)">
@@ -245,8 +257,13 @@
         margin-left: 4px;
       }
 
-      &:hover {
+      &:not(.disabled):hover {
         color: $primaryColor;
+      }
+
+      &.disabled {
+        color: $textDisabledColor;
+        cursor: not-allowed;
       }
     }
   }

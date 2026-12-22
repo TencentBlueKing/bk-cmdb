@@ -63,7 +63,7 @@
         return propertyIds.map(id => ({
           property: props.properties.find((item: IProperty) => item.id === Number(id)),
           value: props.instance[id]
-        }))
+        })).filter(item => item.property)
       })
 
 
