@@ -147,6 +147,10 @@ const actions = {
 const mutations = {
   setMainLineModels(state, models) {
     state.mainLineModels = models
+    if (this.getters['objectModelClassify/models']?.length) {
+      this.commit('objectModelClassify/setViewAuthFreeModels')
+      this.commit('objectModelClassify/setViewAuthFreeModelSet')
+    }
   }
 }
 

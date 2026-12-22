@@ -45,7 +45,30 @@ const findOne = async ({ bk_obj_id: objId, bk_inst_id: instId, config }) => {
   }
 }
 
+const findOneMainline = async ({ bk_obj_id: objId, bk_biz_id: bizId, bk_inst_id: instId, config }) => {
+  try {
+    const { info } = await http.post(`search/mainline/instances/object/${objId}`, {
+      bk_biz_id: bizId,
+      page: { start: 0, limit: 1 },
+      fields: [],
+      conditions: {
+        condition: 'AND',
+        rules: [{
+          field: 'bk_inst_id',
+          operator: 'equal',
+          value: instId
+        }]
+      }
+    }, config)
+    const [instance] = info || [null]
+    return instance
+  } catch (error) {
+    return Promise.reject(error)
+  }
+}
+
 export default {
   find,
-  findOne
+  findOne,
+  findOneMainline
 }

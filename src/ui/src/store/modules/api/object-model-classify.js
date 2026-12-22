@@ -141,9 +141,16 @@ const mutations = {
     this.commit('objectModelClassify/setViewAuthFreeModelSet')
   },
   setViewAuthFreeModelSet(state) {
+    const modelSet = new Set()
     state.viewAuthFreeModels.forEach((item) => {
-      state.viewAuthFreeModelSet.add(item?.bk_obj_id || item?.id)
+      if (item?.bk_obj_id) {
+        modelSet.add(item.bk_obj_id)
+      }
+      if (item?.id !== undefined && item?.id !== null) {
+        modelSet.add(item.id)
+      }
     })
+    state.viewAuthFreeModelSet = modelSet
   },
   setViewAuthFreeModels(state) {
     const begin = new Date().valueOf()

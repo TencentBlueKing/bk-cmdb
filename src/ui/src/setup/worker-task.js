@@ -36,16 +36,15 @@ const iam = () => {
   ]
 
   models.filter(item => !item.bk_ishidden)
-    .map(item => item.id)
-    .forEach((modelId) => {
+    .forEach((model) => {
       // 需要预鉴权模型查看权限的模型
-      if (!isViewAuthFreeModel({ id: modelId })) {
-        authList.push({ type: OPERATION.R_MODEL, relation: [modelId] })
+      if (!isViewAuthFreeModel(model)) {
+        authList.push({ type: OPERATION.R_MODEL, relation: [model.id] })
       }
 
       // 需要预鉴权模型实例查看权限的模型
-      if (!isViewAuthFreeModelInstance({ id: modelId })) {
-        authList.push({ type: OPERATION.R_INST, relation: [modelId] })
+      if (!isViewAuthFreeModelInstance(model)) {
+        authList.push({ type: OPERATION.R_INST, relation: [model.id] })
       }
     })
 

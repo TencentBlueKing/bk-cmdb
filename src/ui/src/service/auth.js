@@ -58,13 +58,15 @@ export const isViewAuthFreeModel = (model) => {
  */
 export const isViewAuthFreeModelInstance = (model) => {
   const models = store.getters['objectModelClassify/models']
+  const mainLineModels = store.getters['objectMainLineModule/mainLineModels']
   const authFreeModelInstances = [
     BUILTIN_MODELS.BUSINESS,
     BUILTIN_MODELS.BUSINESS_SET,
     BUILTIN_MODELS.HOST,
     BUILTIN_MODELS.SET,
     BUILTIN_MODELS.MODULE,
-    BUILTIN_MODELS.PROJECT
+    BUILTIN_MODELS.PROJECT,
+    ...mainLineModels.map(item => item.bk_obj_id)
   ]
   const dataKey = model.bk_obj_id ? 'bk_obj_id' : 'id'
   let objId = model[dataKey]

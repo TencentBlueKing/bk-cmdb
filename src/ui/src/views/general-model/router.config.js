@@ -29,7 +29,8 @@ export default [{
     checkAvailable: (to, from, app) => {
       const modelId = to.params.objId
       const model = app.$store.getters['objectModelClassify/getModelById'](modelId)
-      return model && !model.bk_ispaused
+      const isMainLine = app.$store.getters['objectMainLineModule/isMainLine']({ bk_obj_id: modelId })
+      return model && !model.bk_ispaused && !isMainLine
     },
     layout: {},
     auth: {
@@ -56,7 +57,8 @@ export default [{
       checkAvailable: (to, from, app) => {
         const modelId = to.params.objId
         const model = app.$store.getters['objectModelClassify/getModelById'](modelId)
-        return model && !model.bk_ispaused
+        const isMainLine = app.$store.getters['objectMainLineModule/isMainLine']({ bk_obj_id: modelId })
+        return model && !model.bk_ispaused && !isMainLine
       },
       layout: {},
       auth: {
@@ -80,7 +82,8 @@ export default [{
     checkAvailable: (to, from, app) => {
       const modelId = to.params.objId
       const model = app.$store.getters['objectModelClassify/getModelById'](modelId)
-      return model && !model.bk_ispaused
+      const isMainLine = app.$store.getters['objectMainLineModule/isMainLine']({ bk_obj_id: modelId })
+      return model && !model.bk_ispaused && !isMainLine
     }
   })
 }]

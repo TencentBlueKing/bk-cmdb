@@ -451,7 +451,11 @@
     MENU_RESOURCE_INSTANCE,
     MENU_MODEL_DETAILS,
   } from '@/dictionary/menu-symbol'
-  import { BUILTIN_MODEL_RESOURCE_MENUS, UNCATEGORIZED_GROUP_ID } from '@/dictionary/model-constants.js'
+  import {
+    BUILTIN_MODELS,
+    BUILTIN_MODEL_RESOURCE_MENUS,
+    UNCATEGORIZED_GROUP_ID
+  } from '@/dictionary/model-constants.js'
   import Bus from '@/utils/bus'
   import { isViewAuthFreeModel } from '@/service/auth'
   import workerTask from '@/setup/worker-task'
@@ -549,6 +553,7 @@
     computed: {
       ...mapGetters(['supplierAccount', 'userName']),
       ...mapGetters('objectModelClassify', ['classifications']),
+      ...mapGetters('objectMainLineModule', ['isMainLine']),
       allClassifications() {
         const allClassifications = []
         this.classifications
@@ -1023,9 +1028,11 @@
         }
       },
       isNoInstanceModel(modelId) {
-        // 不能直接查看实例的模型
-        const noInstanceModelIds = ['set', 'module']
-        return noInstanceModelIds.includes(modelId)
+        // 不能直接查看实例的模型（集群、模块及自定义主线模型）
+        const noInstanceModelIds = [BUILTIN_MODELS.SET, BUILTIN_MODELS.MODULE]
+        const isCustomMainLine = this.isMainLine({ bk_obj_id: modelId })
+          && ![BUILTIN_MODELS.BUSINESS, BUILTIN_MODELS.HOST].includes(modelId)
+        return noInstanceModelIds.includes(modelId) || isCustomMainLine
       },
       handleModelItemMouseEnter(model) {
         if (!model) return

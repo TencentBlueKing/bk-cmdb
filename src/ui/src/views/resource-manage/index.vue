@@ -65,6 +65,7 @@
     computed: {
       ...mapGetters(['globalLoading']),
       ...mapGetters('objectModelClassify', ['classifications', 'models']),
+      ...mapGetters('objectMainLineModule', ['isMainLine']),
       ...mapGetters('userCustom', { collection: 'resourceCollection' }),
       filteredClassifications() {
         const result = []
@@ -74,10 +75,11 @@
             const isPaused = model.bk_ispaused
             const isMatched = this.matchedModels ? this.matchedModels.includes(model.bk_obj_id) : true
 
-            // 集群/模块暂不允许查看实例
-            const isModuleOrSet = [BUILTIN_MODELS.MODULE, BUILTIN_MODELS.SET].includes(model.bk_obj_id)
+            // 集群/模块及自定义主线模型暂不允许查看实例
+            const isNoInstance = [BUILTIN_MODELS.MODULE, BUILTIN_MODELS.SET].includes(model.bk_obj_id)
+              || (this.isMainLine(model) && ![BUILTIN_MODELS.BUSINESS, BUILTIN_MODELS.HOST].includes(model.bk_obj_id))
 
-            return !isInvisible && !isPaused && isMatched && !isModuleOrSet
+            return !isInvisible && !isPaused && isMatched && !isNoInstance
           })
           if (models.length) {
             result.push({

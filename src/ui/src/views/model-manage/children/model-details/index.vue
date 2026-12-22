@@ -426,9 +426,11 @@
         return model.id || null
       },
       isNoInstanceModel() {
-        // 不能直接查看实例的模型
-        const noInstanceModelIds = ['set', 'module']
-        return noInstanceModelIds.includes(this.activeModel.bk_obj_id)
+        // 不能直接查看实例的模型（集群、模块及自定义主线模型）
+        const objId = this.activeModel.bk_obj_id
+        const noInstanceModelIds = [BUILTIN_MODELS.SET, BUILTIN_MODELS.MODULE]
+        return noInstanceModelIds.includes(objId)
+          || (this.isMainLineModel && ![BUILTIN_MODELS.BUSINESS, BUILTIN_MODELS.HOST].includes(objId))
       },
       hideImport() {
         // 项目模型中隐藏导入按钮

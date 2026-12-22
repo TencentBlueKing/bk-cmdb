@@ -451,9 +451,14 @@
         return instance
       },
       async getCustomInstance() {
-        return instanceService.findOne({
+        return instanceService.findOneMainline({
           bk_obj_id: this.modelId,
-          bk_inst_id: this.selectedNode.data.bk_inst_id
+          bk_biz_id: this.business,
+          bk_inst_id: this.selectedNode.data.bk_inst_id,
+          config: {
+            requestId: 'getNodeInstance',
+            cancelPrevious: true
+          }
         })
       },
       getPlaceholder(property) {
