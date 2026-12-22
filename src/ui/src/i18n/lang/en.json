@@ -1912,5 +1912,9 @@
     "联系平台维护人员开启": "Contact the platform maintenance staff to enable it",
     "模型默认分组不可删除": "The default model group cannot be deleted",
     "已自动过滤": "Automatically filtered",
-    "可选的主机：": "Optional host:"
+    "可选的主机：": "Optional host:",
+    "模板字段不可编辑移除提示": "This field is set as not editable in instance and cannot be configured in the template. Please remove it before saving.",
+    "模板字段不可编辑弹窗提示": "This field is not set as editable in instance and does not support configuration",
+    "模板字段不可编辑弹窗移除提示": "This field is set as not editable in instance and does not support configuration. Please uncheck to remove it.",
+    "模板字段不可编辑详情提示": "This field is set as not editable in instance and cannot be modified. You can delete this configuration."
 }

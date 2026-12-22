@@ -86,11 +86,13 @@ export default async (bizId, templateId, isFetchTemplate) => {
     propertyConfigList.forEach((item) => {
       const property = moduleProperties.find(prop => prop.id === item.bk_attribute_id)
 
-      // 已配置属性列表
-      templateState.configProperties.push(property)
+      if (property) {
+        // 已配置属性列表
+        templateState.configProperties.push(property)
 
-      // 属性配置值键值对
-      templateState.propertyConfig[property.id] = item.bk_property_value
+        // 属性配置值键值对
+        templateState.propertyConfig[property.id] = item.bk_property_value
+      }
     })
 
     templateState.formDataCopy = cloneDeep({
