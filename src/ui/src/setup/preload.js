@@ -82,14 +82,12 @@ export const verifyPlatformManagementAuth = async () => {
 /**
  * 获取主线模型，数据会写入store
  */
-const getMainLineModels = async () => {
-  store.dispatch('objectMainLineModule/searchMainlineObject', {
-    config: {
-      ...preloadConfig,
-      requestId: 'getMainLineModels'
-    }
-  })
-}
+const getMainLineModels = async () => store.dispatch('objectMainLineModule/searchMainlineObject', {
+  config: {
+    ...preloadConfig,
+    requestId: 'getMainLineModels'
+  }
+})
 
 export default async function (app) {
   // 设置全局请求头
@@ -108,12 +106,11 @@ export default async function (app) {
   // 获取有访问权限的业务集
   getAuthorizedBusinessSet()
 
-  getMainLineModels()
-
   return Promise.all([
     getGlobalConfig(app),
     getClassifications(app),
     getUserCustom(app),
-    getGlobalUsercustom(app)
+    getGlobalUsercustom(app),
+    getMainLineModels()
   ])
 }

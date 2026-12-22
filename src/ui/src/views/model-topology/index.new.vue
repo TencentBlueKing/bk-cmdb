@@ -1211,6 +1211,9 @@
             }
           })
 
+          // 更新主线模型
+          await this.getMainLineModel()
+
           // 更新分组数据
           await this.searchClassificationsObjects({
             params: {},
@@ -1222,9 +1225,6 @@
 
           // 更新拓扑图
           this.updateNetwork()
-
-          // 更新主线模型
-          this.getMainLineModel()
 
           this.cancelCreateBusinessLevel()
         } catch (e) {

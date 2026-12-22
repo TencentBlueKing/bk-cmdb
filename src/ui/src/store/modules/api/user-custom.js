@@ -16,7 +16,7 @@ import $http from '@/api'
 import Vue from 'vue'
 import has from 'has'
 import { MENU_RESOURCE_COLLECTION } from '@/dictionary/menu-symbol'
-import { BUILTIN_MODEL_COLLECTION_KEYS } from '@/dictionary/model-constants.js'
+import { BUILTIN_MODELS, BUILTIN_MODEL_COLLECTION_KEYS } from '@/dictionary/model-constants.js'
 
 const state = {
   usercustom: {},
@@ -45,8 +45,14 @@ const getters = {
     })
 
     const models = rootGetters['objectModelClassify/models']
+    const isMainLine = rootGetters['objectMainLineModule/isMainLine']
 
-    return collection.filter(modelId => models.some(model => model.bk_obj_id === modelId))
+    return collection.filter((modelId) => {
+      const exists = models.some(model => model.bk_obj_id === modelId)
+      const isNoInstance = [BUILTIN_MODELS.SET, BUILTIN_MODELS.MODULE].includes(modelId)
+        || (isMainLine({ bk_obj_id: modelId }) && ![BUILTIN_MODELS.BUSINESS, BUILTIN_MODELS.HOST].includes(modelId))
+      return exists && !isNoInstance
+    })
   }
 }
 
