@@ -519,6 +519,9 @@
         result = await getSetList(page, config)
       }
 
+      if (!hasCondition.value) {
+        return
+      }
       table.data = result.info || []
       table.pagination.count = result.count
     } catch (e) {
@@ -534,13 +537,19 @@
     FilterStore.setDynamicCollection(val)
     if (hasCondition.value) {
       pageCurrentChange()
+    } else {
+      table.data = []
+      table.pagination.count = 0
+      table.pagination.current = 1
     }
   }, {
     deep: true,
     immediate: true
   })
   watch(() => table.pagination.current, () => {
-    getList()
+    if (hasCondition.value) {
+      getList()
+    }
   })
 
   initFilterStore()

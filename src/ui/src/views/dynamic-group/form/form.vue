@@ -526,9 +526,14 @@
       },
       handleModelChange() {
         this.selectedProperties = []
+        this.storageCondition = {}
+        this.previewCondition = {}
       },
       handleClearCondition() {
         this.selectedProperties = []
+        this.storageCondition = {}
+        this.previewCondition = {}
+        this.setFooterCls()
       },
       handleShowPropertySelector(event) {
         this.formPropertySelector = FormPropertySelector.show({
@@ -538,21 +543,35 @@
       },
       handlePropertySelected(selected) {
         const { length } = selected
-        if (!length) this.selectedProperties = []
+        if (!length) {
+          this.selectedProperties = []
+          this.previewCondition = {}
+          this.setFooterCls()
+          return
+        }
 
         const { addSelect, deleteSelect } = getConditionSelect(selected, this.selectedProperties)
-        updatePropertySelect(this.selectedProperties, this.handleRemoveProperty, addSelect, deleteSelect, 'unshift')
+        updatePropertySelect(
+          this.selectedProperties,
+          property => this.handleRemoveProperty(property, !addSelect.length),
+          addSelect,
+          deleteSelect,
+          'unshift'
+        )
         this.setFooterCls()
       },
-      handleRemoveProperty(property) {
+      handleRemoveProperty(property, clearPreview = true) {
         const index = this.selectedProperties.findIndex(target => target.id === property.id)
         if (index > -1) {
           this.selectedProperties.splice(index, 1)
         }
+        if (clearPreview && !this.selectedProperties.length) {
+          this.previewCondition = {}
+        }
         this.setFooterCls()
       },
       handleToggleProperty(property, conditionType) {
-        this.handleRemoveProperty(property)
+        this.handleRemoveProperty(property, false)
         this.setProperty(property, conditionType)
         this.selectedProperties.push(property)
       },
