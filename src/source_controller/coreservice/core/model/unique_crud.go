@@ -15,6 +15,7 @@ package model
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"configcenter/src/common"
@@ -100,19 +101,8 @@ func (m *modelAttrUnique) createModelAttrUnique(kit *rest.Kit, objID string,
 	}
 
 	objInstTable := common.GetInstTableName(objID, kit.SupplierAccount)
-	_, dbIndexes, ccErr := m.getTableIndexes(kit, objInstTable)
-	if ccErr != nil {
+	if ccErr := m.createDBUniqueIndex(kit, objID, objInstTable, dbIndex, properties); ccErr != nil {
 		return 0, ccErr
-	}
-	rawDBIndexInfo, exists := index.FindIndexByIndexFields(dbIndex.Keys, dbIndexes)
-	// 这样写是为了避免建立主线模型的时候， 唯一索引与修改表中数据的事务产生死锁的问题
-	if !exists || !rawDBIndexInfo.Unique || !strings.HasPrefix(rawDBIndexInfo.Name, common.CCLogicUniqueIdxNamePrefix) {
-		if err := mongodb.Table(objInstTable).CreateIndex(context.Background(), dbIndex); err != nil {
-			blog.ErrorJSON("[CreateObjectUnique] create unique index for %s with %s err: %s, index: %s, rid: %s",
-				objID, inputParam, err, dbIndex, kit.Rid)
-			return 0, kit.CCError.CCErrorf(common.CCErrCoreServiceCreateDBUniqueIndexDuplicateValue,
-				mongodb.GetDuplicateValue(properties[0].PropertyID, err))
-		}
 	}
 
 	unique := metadata.ObjectUnique{
@@ -131,6 +121,57 @@ func (m *modelAttrUnique) createModelAttrUnique(kit *rest.Kit, objID string,
 	}
 
 	return id, nil
+}
+
+func (m *modelAttrUnique) createDBUniqueIndex(kit *rest.Kit, objID, objInstTable string, dbIndex types.Index,
+	properties []metadata.Attribute) errors.CCErrorCoder {
+
+	_, dbIndexes, ccErr := m.getTableIndexes(kit, objInstTable)
+	if ccErr != nil {
+		return ccErr
+	}
+
+	rawDBIndexInfo, exists := index.FindIndexByIndexFields(dbIndex.Keys, dbIndexes)
+	// 这样写是为了避免建立主线模型的时候，唯一索引与修改表中数据的事务产生死锁的问题
+	if exists && rawDBIndexInfo.Unique &&
+		strings.HasPrefix(rawDBIndexInfo.Name, common.CCLogicUniqueIdxNamePrefix) {
+		return nil
+	}
+
+	if exists {
+		if !m.isDeprecatedIndex(objInstTable, rawDBIndexInfo.Name) {
+			blog.Errorf("[CreateObjectUnique] same field index %s already exists with different options, rid: %s",
+				rawDBIndexInfo.Name, kit.Rid)
+			return kit.CCError.CCError(common.CCErrCoreServiceCreateDBUniqueIndex)
+		}
+
+		// 删除旧索引前先检查数据是否满足新唯一约束
+		if ccErr := m.checkDuplicateInstances(kit, objInstTable, dbIndex); ccErr != nil {
+			return ccErr
+		}
+
+		if err := mongodb.Table(objInstTable).DropIndex(context.Background(), rawDBIndexInfo.Name); err != nil {
+			blog.ErrorJSON("[CreateObjectUnique] drop deprecated index %s for %s failed, err: %s, rid: %s",
+				rawDBIndexInfo.Name, objID, err, kit.Rid)
+			return kit.CCError.CCError(common.CCErrCoreServiceCreateDBUniqueIndex)
+		}
+	}
+
+	if err := mongodb.Table(objInstTable).CreateIndex(context.Background(), dbIndex); err != nil {
+		blog.ErrorJSON("[CreateObjectUnique] create unique index for %s failed, index: %s, err: %s, rid: %s",
+			objID, dbIndex, err, kit.Rid)
+		if strings.Contains(err.Error(), "E11000 duplicate") {
+			return kit.CCError.CCErrorf(common.CCErrCoreServiceCreateDBUniqueIndexDuplicateValue,
+				mongodb.GetDuplicateValue(properties[0].PropertyID, err))
+		}
+		return kit.CCError.CCError(common.CCErrCoreServiceCreateDBUniqueIndex)
+	}
+
+	return nil
+}
+
+func (m *modelAttrUnique) isDeprecatedIndex(tableName, indexName string) bool {
+	return slices.Contains(index.DeprecatedIndexName()[tableName], indexName)
 }
 
 func (m *modelAttrUnique) updateModelAttrUnique(kit *rest.Kit, objID string, id uint64,
