@@ -1461,7 +1461,7 @@ common:
         ## @param common.eventServer.hostIdentifier.linux.filePrivilege host identifier linux file privilege
         ## 下发主机身份文件权限值
         ##
-        filePrivilege: 644
+        filePrivilege: 0644
       ## 当下发主机为windows操作系统时，相关配置
       windows:
         ## @param common.eventServer.hostIdentifier.windows.filePath host identifier windows file path
@@ -1475,7 +1475,7 @@ common:
         ## @param common.eventServer.hostIdentifier.windows.filePrivilege host identifier windows file privilege
         ## 下发主机身份文件权限值
         ##
-        filePrivilege: 644
+        filePrivilege: 0644
 
   ## apiServer common config parameters
   apiServer:
