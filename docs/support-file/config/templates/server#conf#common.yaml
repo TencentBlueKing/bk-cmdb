@@ -262,7 +262,7 @@ eventServer:
       # 下发主机身份文件所有者
       fileOwner: "root"
       # 下发主机身份文件权限值
-      filePrivilege: 644
+      filePrivilege: 0644
     # 当下发主机为windows操作系统时，相关配置
     windows:
       # 下发主机身份文件路径
@@ -270,7 +270,7 @@ eventServer:
       # 下发主机身份文件所有者
       fileOwner: "SYSTEM"
       # 下发主机身份文件权限值
-      filePrivilege: 644
+      filePrivilege: 0644
 
 # apiServer相关配置
 apiServer:
